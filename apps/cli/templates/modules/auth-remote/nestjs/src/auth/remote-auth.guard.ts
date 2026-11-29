@@ -32,9 +32,12 @@ export class RemoteAuthGuard implements CanActivate {
     const response = await fetch(`${env.AUTH_URL}/api/auth/get-session`, {
       headers,
     });
-    const session = response.ok
-      ? ((await response.json()) as Session | null)
-      : null;
+    // Signed out is a 200 with null, so any other status is a failure, which
+    // must not look like a signed-out visitor
+    if (!response.ok) {
+      throw new Error(`Session check failed with status ${response.status}`);
+    }
+    const session = (await response.json()) as Session | null;
     if (!session) throw new UnauthorizedException();
 
     request.session = session;

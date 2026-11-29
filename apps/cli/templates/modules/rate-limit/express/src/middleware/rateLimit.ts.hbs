@@ -1,0 +1,35 @@
+import { rateLimit } from "express-rate-limit";
+
+// Limits count requests per client IP. Behind a reverse proxy or load
+// balancer, set app.set("trust proxy", 1) so the real client IP is used.
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+// Routes that are not counted
+const UNLIMITED_PATHS = [
+  // Docker and load balancers call the health check on a schedule
+  "/health",
+{{#if hasSessionClient}}
+  // The monorepo's other app checks every visitor's session from its own
+  // address, so a per-IP limit would count all visitors as one
+  "/api/auth/get-session",
+{{/if}}
+{{#if (eq payments 'stripe')}}
+  // The provider sends every event from a few addresses, and each one is
+  // checked by its signature
+  "/api/auth/stripe/webhook",
+{{/if}}
+{{#if (eq payments 'polar')}}
+  // The provider sends every event from a few addresses, and each one is
+  // checked by its signature
+  "/api/auth/polar/webhooks",
+{{/if}}
+];
+
+// Every other route: 100 requests per IP in 15 minutes
+export const apiLimiter = rateLimit({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 100,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: (req) => UNLIMITED_PATHS.includes(req.path),
+});

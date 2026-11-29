@@ -2,9 +2,9 @@ import { BadRequestException, Body, Controller, Post, Res } from "@nestjs/common
 import {
   convertToModelMessages,
   pipeUIMessageStreamToResponse,
+  safeValidateUIMessages,
   streamText,
   toUIMessageStream,
-  type UIMessage,
 } from "ai";
 import type { Response } from "express";
 
@@ -21,11 +21,12 @@ import { env } from "../env.js";
 export class ChatController {
   @Post()
   async chat(
-    @Body() body: { messages?: UIMessage[] },
+    @Body() body: { messages?: unknown } | undefined,
     @Res() res: Response
   ): Promise<void> {
-    if (!Array.isArray(body?.messages)) {
-      throw new BadRequestException("messages must be an array");
+    const messages = await safeValidateUIMessages({ messages: body?.messages });
+    if (!messages.success) {
+      throw new BadRequestException("messages must be a list of chat messages");
     }
 
     // The client closing the request (the stop button) stops the model call
@@ -34,7 +35,7 @@ export class ChatController {
 
     const result = streamText({
       model: env.AI_MODEL,
-      messages: await convertToModelMessages(body.messages),
+      messages: await convertToModelMessages(messages.data),
       abortSignal: controller.signal,
     });
 

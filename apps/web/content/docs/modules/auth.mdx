@@ -130,6 +130,8 @@ With Prisma or Drizzle, the schema gets Better Auth's `user`, `session`, `accoun
 
 Better Auth limits its own routes in production: 3 sign-ups or sign-ins per 10 seconds per client IP. With `--rate-limit`, sign-up, sign-in, and password reset allow 10 attempts per client IP in 15 minutes. Behind a reverse proxy, enable Express's `trust proxy` setting so the real client IP is used.
 
+Payment webhooks are not limited, because the provider sends them from a few addresses and each one is checked by its signature. In a [monorepo](/docs/modules/monorepo), session lookups (`/api/auth/get-session`) are not limited either: the other app makes them for every visitor from its own address.
+
 ### Dependencies added
 
 ```json
@@ -157,7 +159,7 @@ Both get the same pages:
 | `/reset-password`  | Opened from the reset link; sets a new password                                                                  |
 | `/dashboard`       | Protected: shows whether the email is verified (with a button to send the link again) and a change-password form |
 
-`/sign-in` and `/sign-up` redirect to `/dashboard` when the user already has a session, and `/dashboard` redirects to `/sign-in` without one. The GitHub and Google buttons appear only when their keys are set.
+`/sign-in` and `/sign-up` redirect to `/dashboard` when the user already has a session, and `/dashboard` redirects to `/sign-in` without one. The GitHub and Google buttons appear only when their keys are set. The header links to the dashboard and has the sign-out button. With [payments](/docs/modules/payments), the dashboard also has a billing card.
 
 ### Server first (Next.js)
 

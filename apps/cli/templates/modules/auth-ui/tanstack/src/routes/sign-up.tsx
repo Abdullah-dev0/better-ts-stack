@@ -23,7 +23,7 @@ export const Route = createFileRoute("/sign-up")({
 
 function SignUpPage() {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted p-6 md:p-10">
+    <main className="flex flex-1 items-center justify-center bg-muted p-6 md:p-10">
       <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[0.9fr_1.1fr]">
         <section className="hidden flex-col gap-5 lg:flex">
           <Badge variant="outline">Better Auth</Badge>

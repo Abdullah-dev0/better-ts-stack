@@ -1,5 +1,5 @@
 {{#if useAuth}}
-import { boolean, {{#if (eq payments 'stripe')}}integer, {{/if}}pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, {{#if (eq payments 'stripe')}}integer, {{/if}}index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -35,7 +35,7 @@ export const session = pgTable("session", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-});
+}, (table) => [index("session_user_id_idx").on(table.userId)]);
 
 export const account = pgTable("account", {
   id: text("id").primaryKey(),
@@ -62,7 +62,10 @@ export const account = pgTable("account", {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-}, (table) => [uniqueIndex("account_provider_account_id_unique").on(table.providerId, table.accountId)]);
+}, (table) => [
+  uniqueIndex("account_provider_account_id_unique").on(table.providerId, table.accountId),
+  index("account_user_id_idx").on(table.userId),
+]);
 
 export const verification = pgTable("verification", {
   id: text("id").primaryKey(),
@@ -76,7 +79,7 @@ export const verification = pgTable("verification", {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-});
+}, (table) => [index("verification_identifier_idx").on(table.identifier)]);
 {{#if (eq payments 'stripe')}}
 
 // Stripe subscriptions; the webhook keeps them in sync. referenceId is the

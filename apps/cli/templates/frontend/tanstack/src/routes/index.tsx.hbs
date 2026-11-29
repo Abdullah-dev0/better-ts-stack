@@ -1,132 +1,84 @@
-import { createFileRoute{{#if useAuth}}, Link{{else if useAi}}, Link{{/if}} } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { createFileRoute{{#if (or useAuth useAi)}}, Link{{/if}} } from "@tanstack/react-router";
 
-import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
 
 export const Route = createFileRoute("/")({
   component: Home,
 });
 
-const featureList = [
-  "TanStack Start SSR",
-  "TanStack Router and Query",
-  "React 19 and TypeScript",
-  "Tailwind CSS v4 and shadcn/ui on Base UI",
-  {{#if useAuth}}"Better Auth-ready session flow",{{/if}}
-  {{#if useAi}}"Streaming AI chat at /chat",{{/if}}
-  {{#if (eq database "prisma")}}"Prisma database tooling",{{/if}}
-  {{#if (eq database "drizzle")}}"Drizzle database tooling",{{/if}}
-  {{#if (eq database "mongoose")}}"Mongoose database tooling",{{/if}}
+const stack = [
+  "TanStack Start",
+  "TanStack Query",
+  "React 19",
+  "Tailwind CSS v4",
+  "shadcn/ui",
+  {{#if (eq database "prisma")}}"Prisma",{{/if}}
+  {{#if (eq database "drizzle")}}"Drizzle",{{/if}}
+  {{#if (eq database "mongoose")}}"Mongoose",{{/if}}
+  {{#if useAuth}}"Better Auth",{{/if}}
+  {{#if useAi}}"AI chat",{{/if}}
+  {{#if (eq payments "stripe")}}"Stripe",{{/if}}
+  {{#if (eq payments "polar")}}"Polar",{{/if}}
 ];
 
 function Home() {
   return (
-    <main className="min-h-svh">
-      <div className="mx-auto flex min-h-svh max-w-6xl flex-col justify-center gap-12 px-6 py-16 sm:px-10 lg:px-12">
-        <section className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-          <div className="flex flex-col gap-6">
-            <Badge variant="outline">Created with better-ts-stack</Badge>
-            <div className="flex flex-col gap-4">
-              <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
-                Ship your stack faster with a polished TypeScript foundation.
-              </h1>
-              <p className="max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-                Your project already includes the core app shell, database wiring,
-                and shadcn/ui components so you can keep building instead of
-                setting up boilerplate.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              {{#if useAuth}}
-              <Button size="lg" nativeButton={false} render={<Link to="/sign-up" />}>
-                Create an account
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                nativeButton={false}
-                render={<Link to="/sign-in" />}
-              >
-                Login
-              </Button>
-              {{else}}
-              <Button
-                size="lg"
-                nativeButton={false}
-                render={
-                  <a
-                    href="https://better-ts-stack.abdullahtech.me/docs"
-                    target="_blank"
-                    rel="noreferrer"
-                  />
-                }
-              >
-                Explore the docs
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                nativeButton={false}
-                render={
-                  <a
-                    href="https://tanstack.com/start/latest"
-                    target="_blank"
-                    rel="noreferrer"
-                  />
-                }
-              >
-                TanStack guide
-              </Button>
-              {{/if}}
-              {{#if useAi}}
-              <Button
-                size="lg"
-                variant="outline"
-                nativeButton={false}
-                render={<Link to="/chat" />}
-              >
-                Open the chat
-              </Button>
-              {{/if}}
-            </div>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Included in this starter</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="flex flex-col gap-3 text-muted-foreground">
-                {featureList.map((feature) => (
-                  <li key={feature} className="flex items-center gap-3">
-                    <span className="size-2 rounded-full bg-primary" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Alert>
-                <AlertDescription>
-                  Start editing{" "}
-                  <code className="font-mono">src/routes/index.tsx</code> and
-                  shape the project around your product instead of setup chores.
-                </AlertDescription>
-              </Alert>
-            </CardFooter>
-          </Card>
-        </section>
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16 text-center">
+      <Badge
+        variant="outline"
+        render={
+          <a
+            href="https://better-ts-stack.abdullahtech.me"
+            target="_blank"
+            rel="noreferrer"
+          />
+        }
+      >
+        Made with better-ts-stack
+      </Badge>
+      <h1 className="text-4xl font-semibold tracking-tight">
+        Your app is running
+      </h1>
+      <ul className="flex max-w-xl flex-wrap justify-center gap-2">
+        {stack.map((name) => (
+          <li key={name}>
+            <Badge variant="secondary">{name}</Badge>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground">
+        Edit <code className="font-mono">src/routes/index.tsx</code> to
+        change this page.
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+{{#if useAuth}}
+        <Button nativeButton={false} render={<Link to="/sign-up" />}>
+          Create an account
+        </Button>
+{{/if}}
+{{#if useAi}}
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/chat" />}
+        >
+          Open the chat
+        </Button>
+{{/if}}
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={
+            <a
+              href="https://better-ts-stack.abdullahtech.me/docs"
+              target="_blank"
+              rel="noreferrer"
+            />
+          }
+        >
+          Read the docs
+        </Button>
       </div>
     </main>
   );

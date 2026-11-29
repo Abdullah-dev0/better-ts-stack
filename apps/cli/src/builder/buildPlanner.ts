@@ -28,7 +28,6 @@ const GENERATED_FILES = [
   ".env",
   ".env.example",
   "README.md",
-  STACK_FILE,
 ];
 
 interface BuildInputs {
@@ -81,7 +80,11 @@ export async function planBuild(
 
   // Later modules overwrite files of earlier ones, so each path is listed once
   const files = new Set(GENERATED_FILES);
-  if (config.packageManager === "pnpm") files.add("pnpm-workspace.yaml");
+  // A monorepo has one stack file and one pnpm-workspace.yaml, at the root
+  if (!config.app) {
+    files.add(STACK_FILE);
+    if (config.packageManager === "pnpm") files.add("pnpm-workspace.yaml");
+  }
   if (config.framework === "tanstack") files.add(ROUTE_TREE_FILE);
   for (const module of modules) {
     for (const file of await listModuleFiles(module.path)) files.add(file);

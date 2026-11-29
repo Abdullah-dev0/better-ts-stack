@@ -34,25 +34,35 @@ export function generateNextSteps(
     );
   }
 
-  if (config.useAuth) {
+  // A monorepo app that does not own users and data has no Better Auth, model
+  // key, or payment keys of its own: they belong to the other app
+  const isRemote = config.app?.isOwner === false;
+
+  if (config.useAuth && isRemote) {
+    steps.push(
+      isFullstack
+        ? "Check API_URL in .env, and list the providers set up in apps/api/.env in AUTH_PROVIDERS"
+        : "Check AUTH_URL in .env, which is the web app's address"
+    );
+  } else if (config.useAuth) {
     steps.push(
       "Review BETTER_AUTH_URL in .env, and add GitHub, Google, or Resend keys when you need them"
     );
   }
 
-  if (config.ai === "vercel") {
+  if (config.ai === "vercel" && !isRemote) {
     steps.push(
       "Set AI_GATEWAY_API_KEY in .env (Vercel AI Gateway); AI_MODEL picks the model"
     );
-  } else if (config.ai === "tanstack") {
+  } else if (config.ai === "tanstack" && !isRemote) {
     steps.push("Set OPENAI_API_KEY in .env; AI_MODEL picks the model");
   }
 
-  if (config.payments === "stripe") {
+  if (config.payments === "stripe" && !isRemote) {
     steps.push(
       "Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in .env, and add your prices to plans in the auth config"
     );
-  } else if (config.payments === "polar") {
+  } else if (config.payments === "polar" && !isRemote) {
     steps.push(
       "Set POLAR_ACCESS_TOKEN and POLAR_WEBHOOK_SECRET in .env; POLAR_SERVER stays sandbox until you set it to production"
     );
@@ -109,7 +119,9 @@ export function generateNextSteps(
     steps.push(
       isFullstack
         ? "Visit /sign-up to create your first account"
-        : "Create a user with POST /api/auth/sign-up/email, then call GET /api/me with the set-auth-token header as a bearer token"
+        : isRemote
+          ? "Sign up on the web app, then open its /api/me, which it forwards here"
+          : "Create a user with POST /api/auth/sign-up/email, then call GET /api/me with the set-auth-token header as a bearer token"
     );
   }
 

@@ -159,7 +159,7 @@ async function backendChecks(useAuth, useRateLimit) {
 }
 
 // Pages must load and so must the first stylesheet they reference
-async function fullstackChecks(useAuth) {
+async function fullstackChecks(useAuth, payments = "none") {
   const home = await request("/");
   const stylesheet = home.text.match(/href="(\/[^"]+\.css[^"]*)"/)?.[1];
   const checks = [
@@ -171,6 +171,11 @@ async function fullstackChecks(useAuth) {
       stylesheet ? (await request(stylesheet)).status : null,
     ],
   ];
+  checks.push(
+    ["page title", true, /<title>[^<]+<\/title>/.test(home.text)],
+    ["theme toggle", true, home.text.includes("Toggle dark mode")],
+    ["GET /favicon.svg", 200, (await request("/favicon.svg")).status],
+  );
   if (!useAuth) return checks;
 
   const signUpRequest = () =>
@@ -216,6 +221,11 @@ async function fullstackChecks(useAuth) {
       dashboard.text.includes("Verify your email"),
     ],
     [
+      "dashboard has a billing card",
+      payments !== "none",
+      dashboard.text.includes(">Billing<"),
+    ],
+    [
       "GET /dashboard signed out",
       true,
       [302, 307].includes(
@@ -243,14 +253,49 @@ async function aiChecks({ ai, useAuth, applicationType }) {
         : ["GET /chat", 200, page.status],
     );
   }
-  checks.push([
-    useAuth
-      ? "POST /api/chat without a session"
-      : "POST /api/chat without messages",
-    useAuth ? 401 : 400,
-    (await postJson("/api/chat", "{}")).status,
-  ]);
+  checks.push(
+    [
+      useAuth
+        ? "POST /api/chat without a session"
+        : "POST /api/chat without messages",
+      useAuth ? 401 : 400,
+      (await postJson("/api/chat", "{}")).status,
+    ],
+    // A long conversation is past the 100 kB most body parsers allow
+    [
+      "POST /api/chat with a 150 kB body is not too large",
+      useAuth ? 401 : 400,
+      (
+        await postJson(
+          "/api/chat",
+          JSON.stringify({ padding: "x".repeat(150000) }),
+        )
+      ).status,
+    ],
+  );
+  if (useAuth) return checks;
+  checks.push(
+    [
+      "POST /api/chat without a body",
+      400,
+      (await request("/api/chat", { method: "POST" })).status,
+    ],
+    [
+      "POST /api/chat with a null message",
+      400,
+      (await postJson("/api/chat", '{"messages":[null]}')).status,
+    ],
+  );
   return checks;
+}
+
+// More requests than any per-IP limit of a generated project allows
+const BURST = 110;
+
+// The statuses of the same request sent BURST times, without repeats
+async function burstStatuses(send) {
+  const responses = await Promise.all(Array.from({ length: BURST }, send));
+  return [...new Set(responses.map((response) => response.status))].join();
 }
 
 // The tests have no provider account: the apps start with these keys, and the
@@ -281,16 +326,29 @@ async function paymentChecks({ payments }) {
             "webhook-signature": "v1,bad",
           },
         ];
-  const response = await request(pathname, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      origin: `http://localhost:${PORT}`,
-      ...headers,
-    },
-    body: '{"type":"smoke.test","data":{}}',
-  });
-  return [[`POST ${pathname} with a bad signature`, expected, response.status]];
+  const send = () =>
+    request(pathname, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: `http://localhost:${PORT}`,
+        ...headers,
+      },
+      body: '{"type":"smoke.test","data":{}}',
+    });
+  return [
+    [
+      `POST ${pathname} with a bad signature`,
+      expected,
+      (await send()).status,
+    ],
+    // The provider's events must never be rate limited
+    [
+      `${BURST} events to ${pathname}`,
+      String(expected),
+      await burstStatuses(send),
+    ],
+  ];
 }
 
 module.exports = {
@@ -300,6 +358,7 @@ module.exports = {
   paymentChecks,
   aiChecks,
   backendChecks,
+  burstStatuses,
   fullstackChecks,
   waitForServer,
 };

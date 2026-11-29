@@ -226,17 +226,36 @@ export function createAuth(db: Db) {
 {{/if}}
     ],
 {{/if}}
-    {{#if useRateLimit}}
-    // Sign-up, sign-in, and password reset: 10 attempts per client IP in 15
-    // minutes, against password guessing
+    {{#if (or useRateLimit hasSessionClient (eq payments 'stripe') (eq payments 'polar'))}}
     rateLimit: {
+{{#if useRateLimit}}
+      // Sign-up, sign-in, and password reset: 10 attempts per client IP in 15
+      // minutes, against password guessing
       enabled: true,
       window: 15 * 60,
       max: 100,
+{{/if}}
       customRules: {
+{{#if useRateLimit}}
         "/sign-in/*": { window: 15 * 60, max: 10 },
         "/sign-up/*": { window: 15 * 60, max: 10 },
         "/request-password-reset": { window: 15 * 60, max: 10 },
+{{/if}}
+{{#if hasSessionClient}}
+        // The monorepo's other app checks every visitor's session from its own
+        // address, so a per-IP limit would count all visitors as one
+        "/get-session": false,
+{{/if}}
+{{#if (eq payments 'stripe')}}
+        // The provider sends every event from a few addresses, and each one is
+        // checked by its signature
+        "/stripe/webhook": false,
+{{/if}}
+{{#if (eq payments 'polar')}}
+        // The provider sends every event from a few addresses, and each one is
+        // checked by its signature
+        "/polar/webhooks": false,
+{{/if}}
       },
     },
     {{/if}}

@@ -3,6 +3,38 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.5.0
+
+Gives the Next.js and TanStack Start apps a header, a dark theme, and a billing card, and fixes bugs found in a review. Projects you already generated are not changed.
+
+### New
+
+- **Header** with links to the home page, the dashboard, and the chat, and a button to sign in or out.
+- **Dark theme** with a button in the header. The first visit uses the system theme, and the app remembers your choice.
+- **Billing card** on the dashboard with `--payments`. It has an Upgrade button and a Manage billing button. With Stripe, add a plan named `pro`. With Polar, set `PRODUCT_ID` in `billing-card.tsx`. See [Payments](/docs/modules/payments).
+- **Chat replies** render as Markdown, without raw HTML or images. The list scrolls with a growing reply.
+
+### Fixed
+
+- Pressing Enter while a chat reply was arriving sent a second message.
+- TanStack Start pages had no title, and Next.js apps had no favicon.
+- The home page mentioned a database when you had chosen none.
+- In a monorepo, the api limited session checks by IP address. Every check came from the web app, so all visitors counted as one. A failed session check now raises an error instead of showing the visitor as signed out.
+- Payment webhooks are no longer rate limited.
+- Drizzle projects listen for PostgreSQL pool errors, so a dropped idle connection does not stop the server.
+- The AI chat route on Express and NestJS accepts up to 4 MB, so long conversations are not refused. The Vercel AI SDK routes check the messages before calling the model.
+- In a monorepo, the README, AGENTS.md, and next steps of the app without auth no longer describe keys and routes that belong to the other app.
+- `--dry-run` and the stack builder listed per-app files that a monorepo build never writes.
+
+### Changed in generated projects
+
+- The home page is shorter and lists your stack.
+- The dashboard has one "Next steps" card in place of two explanation cards.
+- The Next.js starter ships `favicon.svg` and no longer ships the five unused icons.
+- The chat page adds `react-markdown` and `remark-gfm`.
+- Drizzle schemas add three indexes.
+- Docker Compose publishes the database port on `127.0.0.1` only.
+
 ## 2.4.1
 
 Fixes `--yes` with auth on Express and NestJS, and adds monorepos to the stack builder. Projects you already generated are not changed.

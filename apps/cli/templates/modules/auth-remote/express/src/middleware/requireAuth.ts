@@ -23,9 +23,14 @@ export function requireAuth(
   }
 
   fetch(`${env.AUTH_URL}/api/auth/get-session`, { headers })
-    .then(async (response) =>
-      response.ok ? ((await response.json()) as Session | null) : null
-    )
+    .then(async (response) => {
+      // Signed out is a 200 with null, so any other status is a failure, which
+      // must not look like a signed-out visitor
+      if (!response.ok) {
+        throw new Error(`Session check failed with status ${response.status}`);
+      }
+      return (await response.json()) as Session | null;
+    })
     .then((session) => {
       if (!session) {
         res.status(401).json({ error: "Unauthorized" });

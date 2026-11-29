@@ -272,8 +272,10 @@ const GENERATED_FILES = [
   ".env",
   ".env.example",
   "README.md",
-  "better-ts-stack.json",
 ];
+
+// A monorepo has these at its root only, not in each app
+const ROOT_ONLY_FILES = ["better-ts-stack.json", "pnpm-workspace.yaml"];
 
 // One app of the project: the whole project, or apps/web or apps/api
 interface AppChoices extends Omit<StackChoices, "framework"> {
@@ -304,6 +306,8 @@ function selectModules(app: AppChoices): [string, FileSource][] {
     if (isFullstack) modules.push([`ai-page/${app.ai}/${framework}`, "ai"]);
     if (app.isOwner) modules.push([`ai/${app.ai}/${framework}`, "ai"]);
   }
+  if (app.payments !== "none" && isFullstack)
+    modules.push([`billing-ui/${app.payments}/${framework}`, "auth"]);
   if (app.hasProxy) modules.push([`proxy/${framework}`, "monorepo"]);
   if (app.useRateLimit) modules.push([`rate-limit/${framework}`, "rate-limit"]);
   if (app.useCi) modules.push(["ci", "ci"]);
@@ -317,6 +321,7 @@ function listAppFiles(app: AppChoices): Map<string, FileSource> {
   // Later modules overwrite files of earlier ones, so each path is listed once
   const files = new Map<string, FileSource>();
   for (const file of GENERATED_FILES) files.set(file, "base");
+  files.set("better-ts-stack.json", "base");
   if (app.packageManager === "pnpm") files.set("pnpm-workspace.yaml", "base");
   // The CLI writes TanStack Start's route tree for the routes the project has
   if (app.framework === "tanstack") files.set("src/routeTree.gen.ts", "base");
@@ -365,7 +370,8 @@ function listMonorepoFiles(choices: StackChoices): Map<string, FileSource> {
   if (choices.useCi) files.set(".github/workflows/ci.yml", "ci");
   for (const [dir, app] of apps)
     for (const [file, source] of listAppFiles(app))
-      files.set(`${dir}/${file}`, source);
+      if (!ROOT_ONLY_FILES.includes(file))
+        files.set(`${dir}/${file}`, source);
   return files;
 }
 

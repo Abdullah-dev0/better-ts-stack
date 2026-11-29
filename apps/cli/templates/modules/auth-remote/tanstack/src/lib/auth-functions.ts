@@ -24,7 +24,12 @@ export const getSession = createServerFn({ method: "GET" }).handler(
     const response = await fetch(`${API_URL}/api/auth/get-session`, {
       headers: { cookie: getRequestHeaders().get("cookie") ?? "" },
     });
-    return response.ok ? ((await response.json()) as Session | null) : null;
+    // Signed out is a 200 with null, so any other status is a failure, which
+    // must not look like a signed-out visitor
+    if (!response.ok) {
+      throw new Error(`Session check failed with status ${response.status}`);
+    }
+    return (await response.json()) as Session | null;
   }
 );
 

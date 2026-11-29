@@ -55,7 +55,7 @@ With a database, Compose also runs it as a `db` service, and the app waits until
 - **PostgreSQL** (Prisma and Drizzle): `postgres:17-alpine` with user, password, and database `postgres`
 - **MongoDB** (Mongoose): `mongo:8`, run as a one-node replica set because Better Auth needs transactions
 
-Data is kept in the `db-data` volume. The database port (`5432` or `27017`) is published, so migrations and `npm run dev` on your machine use the same database through the `localhost` URL in `.env`. Stop a local PostgreSQL or MongoDB first if it already uses that port.
+Data is kept in the `db-data` volume. The database port (`5432` or `27017`) is published to your machine only (`127.0.0.1`), because its credentials are for local use. Migrations and `npm run dev` on your machine use the same database through the `localhost` URL in `.env`. Stop a local PostgreSQL or MongoDB first if it already uses that port.
 
 Inside a container, `localhost` means the container itself, so Compose sets `DATABASE_URL` or `MONGODB_URI` for the app to the `db` service. To use an external database instead, remove the `db` service and the override, and set the URL in `.env`.
 

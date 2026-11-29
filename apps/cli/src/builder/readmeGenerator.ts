@@ -44,6 +44,9 @@ export function renderReadme(
   targetDir: string
 ): string {
   const isFullstack = config.applicationType === "fullstack";
+  // A monorepo app that does not own users and data: Better Auth, the AI chat
+  // route, and the payments plugin run in the other app
+  const isRemote = config.app?.isOwner === false;
   const lines: string[] = [
     `# ${config.projectName}`,
     "",
@@ -57,7 +60,13 @@ export function renderReadme(
   if (config.database !== "none") {
     lines.push(`- **Database:** ${DATABASE_LABELS[config.database]}`);
   }
-  if (config.useAuth) {
+  if (config.useAuth && isRemote) {
+    lines.push(
+      isFullstack
+        ? "- **Auth:** sign-in pages and a dashboard for Better Auth, which runs in `apps/api`"
+        : "- **Auth:** each request's session is checked with `apps/web`, which runs Better Auth; `GET /api/me` is a protected example"
+    );
+  } else if (config.useAuth) {
     lines.push(
       isFullstack
         ? "- **Auth:** Better Auth with email and password, email verification, password reset, and GitHub and Google sign-in"
@@ -70,10 +79,17 @@ export function renderReadme(
       ? "to the `/chat` page, whose stop button also cancels the model call"
       : "; closing the request cancels the model call";
     lines.push(
-      `- **AI chat:** ${sdk} streams replies from \`POST /api/chat\` ${where}${config.useAuth ? ", for signed-in users only" : ""}`
+      isRemote
+        ? `- **AI chat:** the \`/chat\` page; its ${sdk} route, \`POST /api/chat\`, runs in \`apps/api\``
+        : `- **AI chat:** ${sdk} streams replies from \`POST /api/chat\` ${where}${config.useAuth ? ", for signed-in users only" : ""}`
     );
   }
-  if (config.payments === "stripe") {
+  if (config.payments !== "none" && isRemote) {
+    const provider = config.payments === "stripe" ? "Stripe" : "Polar";
+    lines.push(
+      `- **Payments:** a ${provider} billing card on the dashboard; the plugin, keys, and webhook are in \`apps/api\``
+    );
+  } else if (config.payments === "stripe") {
     lines.push(
       "- **Payments:** Stripe subscriptions through the Better Auth plugin, with a Stripe customer created on sign-up and the webhook on `POST /api/auth/stripe/webhook`"
     );
@@ -84,7 +100,7 @@ export function renderReadme(
   }
   if (config.useRateLimit) {
     lines.push(
-      `- **Rate limiting:** 100 requests per client IP in 15 minutes${config.useAuth ? ", and 10 sign-up or login attempts" : ""}`
+      `- **Rate limiting:** 100 requests per client IP in 15 minutes${config.useAuth && !isRemote ? ", and 10 sign-up or login attempts" : ""}`
     );
   }
   if (config.useDocker) lines.push("- **Docker:** Dockerfile and Compose file");

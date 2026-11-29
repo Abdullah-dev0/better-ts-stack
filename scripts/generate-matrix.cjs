@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { build } = require("../apps/cli/dist/builder");
+const { build, planBuild } = require("../apps/cli/dist/builder");
 const { markSamples } = require("./samples.cjs");
 
 const BACKEND_ENTRY_FILES = {
@@ -17,6 +17,27 @@ const AI_BY_PACKAGE_MANAGER = {
   pnpm: "vercel",
   bun: "tanstack",
 };
+
+// --dry-run must list exactly the files a build writes
+async function assertPlanMatchesBuild(config, target) {
+  const plan = await planBuild(config, target);
+  const entries = await fs.readdir(target, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const written = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path
+        .relative(target, path.join(entry.parentPath, entry.name))
+        .replaceAll(path.sep, "/"),
+    );
+  assert.deepEqual(
+    [...plan.files].sort(),
+    written.sort(),
+    `${config.projectName}: --dry-run files`,
+  );
+}
 
 async function main() {
   const root = process.argv[2]
@@ -70,6 +91,35 @@ async function main() {
                     installDeps: false,
                   };
                   await build(config, target);
+                  await assertPlanMatchesBuild(config, target);
+                  if (useDocker && database !== "none") {
+                    const compose = await fs.readFile(
+                      path.join(target, "docker-compose.yml"),
+                      "utf8",
+                    );
+                    // The local database credentials must stay on this machine
+                    assert.match(
+                      compose,
+                      /- "127\.0\.0\.1:(5432:5432|27017:27017)"/,
+                      `${name}: database port`,
+                    );
+                  }
+                  if (useAuth && database === "drizzle") {
+                    const dir = {
+                      nextjs: "lib",
+                      nestjs: "src/database",
+                    }[framework];
+                    const schema = await fs.readFile(
+                      path.join(target, dir ?? "src/lib", "schema.ts"),
+                      "utf8",
+                    );
+                    for (const index of [
+                      "session_user_id_idx",
+                      "account_user_id_idx",
+                      "verification_identifier_idx",
+                    ])
+                      assert(schema.includes(index), `${name}: ${index}`);
+                  }
                   const files = await fs.readdir(target, { recursive: true });
                   assert(!files.some((file) => file.endsWith(".hbs")), name);
                   assert(files.includes(".gitignore"), name);
@@ -319,6 +369,7 @@ async function generateMonorepos(root) {
           installDeps: false,
         };
         await build(config, target);
+        await assertPlanMatchesBuild(config, target);
         const files = await fs.readdir(target, { recursive: true });
         assert(!files.some((file) => file.endsWith(".hbs")), name);
         const stack = JSON.parse(
@@ -374,6 +425,20 @@ async function generateMonorepos(root) {
             payments !== "none" && isOwner,
             `${name}: ${app} payment keys`,
           );
+          // An app's README must not tell its reader to set up what runs in
+          // the other app
+          if (layout.api && !isOwner) {
+            assert.doesNotMatch(
+              await fs.readFile(path.join(target, app, "README.md"), "utf8"),
+              /BETTER_AUTH_URL|Better Auth on |sign-up or login attempts|AI_GATEWAY_API_KEY|OPENAI_API_KEY|STRIPE_SECRET_KEY|POLAR_ACCESS_TOKEN/,
+              `${name}: ${app} README`,
+            );
+            assert.doesNotMatch(
+              await fs.readFile(path.join(target, app, "AGENTS.md"), "utf8"),
+              /lib\/auth\.ts|lib\/email\.ts|api\/auth\/|Emails go through Resend/,
+              `${name}: ${app} AGENTS.md`,
+            );
+          }
         }
         cases.push({ name, target, config, layout: layout.layout });
       }

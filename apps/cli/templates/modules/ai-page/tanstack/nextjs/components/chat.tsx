@@ -1,12 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+// The model's Markdown, without raw HTML or images: an image URL written by a
+// model could send conversation data to another server. memo() keeps earlier
+// replies from being parsed again on every keystroke and streamed word
+const Reply = memo(function Reply({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col gap-2 wrap-break-word [&_a]:underline [&_code]:font-mono [&_code]:text-sm [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:bg-background [&_pre]:p-3 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2 [&_ul]:list-disc [&_ul]:pl-5">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        disallowedElements={["img"]}
+        components={{
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noreferrer">
+              {children}
+            </a>
+          ),
+        }}
+      >
+        {text}
+      </Markdown>
+    </div>
+  );
+});
 
 // Sends the conversation to /api/chat and shows the reply as it streams in.
 // Stop aborts the request, and the route handler stops the model call
@@ -27,9 +53,26 @@ export function Chat() {
       last.parts.some((part) => part.type === "text" && part.content !== "")
     );
 
+  // Follows the reply as it grows, until the user scrolls up
+  const listRef = useRef<HTMLUListElement>(null);
+  const isAtBottom = useRef(true);
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && isAtBottom.current) list.scrollTop = list.scrollHeight;
+  }, [messages, isThinking]);
+
   return (
     <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-3" aria-live="polite">
+      <ul
+        ref={listRef}
+        className="flex max-h-[60svh] flex-col gap-3 overflow-y-auto"
+        aria-live="polite"
+        onScroll={(event) => {
+          const list = event.currentTarget;
+          isAtBottom.current =
+            list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+        }}
+      >
         {messages.map((message) => (
           <li
             key={message.id}
@@ -39,13 +82,16 @@ export function Chat() {
                 : "bg-muted max-w-[85%] self-start rounded-lg px-3 py-2"
             }
           >
-            {message.parts.map((part, index) =>
-              part.type === "text" ? (
+            {message.parts.map((part, index) => {
+              if (part.type !== "text") return null;
+              return message.role === "user" ? (
                 <p key={index} className="whitespace-pre-wrap">
                   {part.content}
                 </p>
-              ) : null
-            )}
+              ) : (
+                <Reply key={index} text={part.content} />
+              );
+            })}
           </li>
         ))}
         {isThinking ? (
@@ -71,7 +117,9 @@ export function Chat() {
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (input.trim() === "") return;
+          // Enter submits the form even while Stop has replaced Send
+          if (isLoading || input.trim() === "") return;
+          isAtBottom.current = true;
           void sendMessage(input);
           setInput("");
         }}

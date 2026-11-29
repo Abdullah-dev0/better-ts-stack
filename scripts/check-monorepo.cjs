@@ -7,6 +7,7 @@ const {
   PORT,
   DUMMY_PAYMENT_ENV,
   aiChecks,
+  burstStatuses,
   paymentChecks,
   request,
   waitForServer,
@@ -81,11 +82,20 @@ async function monorepoChecks({ apiFramework, useAuth, owner, database }) {
     return checks;
   }
 
-  checks.push([
-    "GET /api/me without a session",
-    401,
-    (await request("/api/me")).status,
-  ]);
+  checks.push(
+    [
+      "GET /api/me without a session",
+      401,
+      (await request("/api/me")).status,
+    ],
+    // One app asks the other for every session, from its own address: a per-IP
+    // limit there would turn away every visitor at once
+    [
+      "many session checks",
+      "401",
+      await burstStatuses(() => request("/api/me")),
+    ],
+  );
   // Only an api on the in-memory store can sign up without a database server
   if (owner !== "api" || database !== "none") return checks;
 
@@ -116,6 +126,18 @@ async function monorepoChecks({ apiFramework, useAuth, owner, database }) {
       (await request("/api/me", { headers: { cookie } })).status,
     ],
   );
+
+  // A signed-out visitor gets a redirect, or a page without the user's email
+  const pages = await Promise.all(
+    Array.from({ length: 110 }, () =>
+      request("/dashboard", { headers: { cookie }, redirect: "manual" }),
+    ),
+  );
+  checks.push([
+    "dashboard stays signed in under load",
+    0,
+    pages.filter((page) => !page.text.includes("mono@test.dev")).length,
+  ]);
   return checks;
 }
 

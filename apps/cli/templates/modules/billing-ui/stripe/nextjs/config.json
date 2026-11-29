@@ -1,0 +1,10 @@
+{
+  "id": "billing-ui",
+  "name": "Stripe billing card",
+  "description": "Upgrade and manage-billing buttons on the dashboard, through Stripe",
+  "type": "feature",
+  "dependencies": {},
+  "devDependencies": {},
+  "scripts": {},
+  "envVars": {}
+}

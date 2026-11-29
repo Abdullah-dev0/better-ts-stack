@@ -181,7 +181,7 @@ If rate limiting is selected (`--rate-limit`), the build adds `src/middleware/ra
 - Every route except `/health` allows **100 requests per client IP in 15 minutes**.
 - With auth, sign-up, sign-in, and password reset allow **10 attempts per IP in 15 minutes** through Better Auth's own limiter, which slows down password guessing.
 
-A client over the limit gets `429 Too Many Requests`, and limited responses carry `RateLimit` headers. The limits are counted in memory, so each server instance counts separately. Behind a reverse proxy or load balancer, add `app.set("trust proxy", 1)` so the limit uses the real client IP.
+A client over the limit gets `429 Too Many Requests`, and limited responses carry `RateLimit` headers. The limits are counted in memory, so each server instance counts separately. Payment webhooks are not counted, and neither are the session lookups a monorepo's web app makes. Behind a reverse proxy or load balancer, add `app.set("trust proxy", 1)` so the limit uses the real client IP.
 
 ### + Docker module
 

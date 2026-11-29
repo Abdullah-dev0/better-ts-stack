@@ -23,9 +23,11 @@ app/
 |-- page.tsx         # Home page
 \-- globals.css      # Tailwind CSS v4 + the shadcn/ui theme
 components/ui/       # shadcn/ui components built on Base UI
+components/site-header.tsx   # Header links and the theme toggle
+components/theme-toggle.tsx  # Light and dark button
 lib/utils.ts         # cn() class name helper (re-exports the cn package)
 components.json      # shadcn CLI config (base-vega style)
-public/              # Static assets (Next.js defaults)
+public/favicon.svg   # The browser tab icon
 next.config.ts       # Next.js configuration
 postcss.config.mjs   # PostCSS setup for Tailwind
 tsconfig.json        # TypeScript configuration
@@ -66,6 +68,7 @@ Root layout with the shadcn/ui fonts (Inter and Geist Mono) and base metadata:
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 
+import { SiteHeader } from "@/components/site-header";
 import { cn } from "@/lib/utils";
 
 import "./globals.css";
@@ -83,7 +86,11 @@ const fontMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "better-ts-stack starter",
   description: "Generated with better-ts-stack",
+  icons: { icon: "/favicon.svg" },
 };
+
+// Applies the saved theme, or the system's, before the page is painted
+const themeScript = `...`;
 
 export default function RootLayout({
   children,
@@ -94,8 +101,15 @@ export default function RootLayout({
     <html
       lang="en"
       className={cn("font-sans antialiased", fontSans.variable, fontMono.variable)}
+      suppressHydrationWarning
     >
-      <body>{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="flex min-h-svh flex-col">
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }
@@ -203,7 +217,7 @@ If Better Auth is selected (requires a database), the auth module adds:
 - `app/api/auth/[...all]/route.ts` is the Better Auth route handler
 - `app/sign-in/page.tsx` is the sign-in page. It redirects on the server when you are signed in
 - `app/sign-up/page.tsx` is the sign-up page. It redirects on the server when you are signed in
-- `app/dashboard/page.tsx` is an example of a protected page that checks the session on the server
+- `app/dashboard/page.tsx` is a protected page that checks the session on the server
 - `components/auth/*` holds the sign-in, sign-up, and sign-out components
 
 <Tabs items={['Prisma adapter', 'Drizzle adapter']}>
@@ -302,6 +316,7 @@ src/
 |-- routes/           # File-based routes (__root.tsx, index.tsx)
 |-- routeTree.gen.ts  # Generated route tree
 |-- router.tsx        # createRouter() + QueryClient + SSR query integration
+|-- components/       # site-header.tsx and theme-toggle.tsx
 |-- lib/utils.ts      # cn() class name helper (re-exports the cn package)
 |-- components/ui/    # shadcn/ui components built on Base UI
 |-- styles/app.css    # Tailwind CSS v4 + the shadcn/ui theme (Inter font)
@@ -350,7 +365,7 @@ If Better Auth is selected (requires a database), the auth module also generates
 - `src/lib/auth-functions.ts` has the `getSession()` server function, built on `createServerFn` and `auth.api.getSession`
 - `src/routes/api/auth/$.ts` is the Better Auth route handler, through `auth.handler(request)`
 - `src/routes/sign-in.tsx` and `src/routes/sign-up.tsx` are the sign-in and sign-up routes. Their `beforeLoad` redirects when you are signed in
-- `src/routes/dashboard.tsx` is an example of a protected route that calls `redirect({ to: "/sign-in" })` in `beforeLoad`
+- `src/routes/dashboard.tsx` is a protected route that calls `redirect({ to: "/sign-in" })` in `beforeLoad`
 - `src/components/auth/*` holds the sign-in, sign-up, and sign-out components
 
 ```typescript

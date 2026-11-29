@@ -26,7 +26,11 @@ Instructions for AI coding agents working in {{projectName}}. Read this before m
 - MongoDB through Mongoose
 {{/if}}
 {{#if useAuth}}
+{{#if useRemoteAuth}}
+- Better Auth runs in `apps/api`, which holds its keys and sends its emails. This app has the sign-in pages and reads the session from it
+{{else}}
 - Better Auth: email and password, email verification, password reset, and GitHub and Google sign-in when their keys are set. Emails go through Resend when `RESEND_API_KEY` is set and are printed to the log otherwise
+{{/if}}
 {{#if (eq framework 'express')}}
 - Auth routes under `/api/auth` (`POST /api/auth/sign-up/email`, `POST /api/auth/sign-in/email`, ...). Clients without cookies send `Authorization: Bearer <token>`, using the `set-auth-token` header from sign-in
 {{/if}}
@@ -113,9 +117,14 @@ Run type-check and lint, and fix every error they report. Run the build too when
 - `lib/utils.ts`: the `cn()` class name helper
 - `app/globals.css`: the shadcn theme. Style with its tokens (`bg-primary`, `text-muted-foreground`), not raw Tailwind colors, and space with `flex` + `gap-*`, not `space-y-*`
 {{#if useAuth}}
+{{#if useRemoteAuth}}
+- `lib/auth-client.ts`: the client for components
+- `lib/session.ts`: `getSession()` asks `apps/api` for the session, once per request
+{{else}}
 - `lib/auth.ts`: the Better Auth server. `lib/auth-client.ts`: the client for components. `lib/email.ts`: sends the verification and password reset emails
 - `lib/session.ts`: `getSession()` reads the session on the server, once per request
 - `app/api/auth/[...all]/route.ts`: the Better Auth endpoints. Do not rename it
+{{/if}}
 - `proxy.ts`: sends signed-out visitors from `/dashboard` to `/sign-in`. Add other protected paths to its `matcher`
 {{/if}}
 {{#if (eq database 'prisma')}}
@@ -136,8 +145,13 @@ Run type-check and lint, and fix every error they report. Run the build too when
 - `src/lib/utils.ts`: the `cn()` class name helper
 - `src/styles/app.css`: the shadcn theme. Style with its tokens (`bg-primary`, `text-muted-foreground`), not raw Tailwind colors, and space with `flex` + `gap-*`, not `space-y-*`
 {{#if useAuth}}
+{{#if useRemoteAuth}}
+- `src/lib/auth-client.ts`: the client for components
+- `src/lib/auth-functions.ts`: `getSession()` asks `apps/api` for the session
+{{else}}
 - `src/lib/auth.ts`: the Better Auth server. `src/lib/auth-client.ts`: the client for components. `src/lib/email.ts`: sends the verification and password reset emails
 - `src/routes/api/auth/$.ts`: the Better Auth endpoints. Do not rename it
+{{/if}}
 - `src/routes/dashboard.tsx`: an example of a protected route that redirects in `beforeLoad`
 {{/if}}
 {{#if (eq database 'prisma')}}

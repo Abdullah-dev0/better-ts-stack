@@ -1,0 +1,77 @@
+{{#if useAuth}}
+"use client";
+
+{{/if}}
+import Link from "next/link";
+
+{{#if useAuth}}
+import { SignOutButton } from "@/components/auth/sign-out-button";
+{{/if}}
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+{{#if useAuth}}
+import { authClient } from "@/lib/auth-client";
+{{/if}}
+
+export function SiteHeader() {
+{{#if useAuth}}
+  // Read in the browser, so pages that do not need the session stay static
+  const { data: session, isPending } = authClient.useSession();
+
+{{/if}}
+  return (
+    <header className="border-b">
+      <div className="mx-auto flex min-h-14 max-w-5xl items-center justify-between gap-2 px-4">
+        <nav aria-label="Main" className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href="/" />}
+          >
+            Home
+          </Button>
+{{#if useAuth}}
+          {session ? (
+            <Button
+            size="sm"
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href="/dashboard" />}
+          >
+            Dashboard
+          </Button>
+          ) : null}
+{{/if}}
+{{#if useAi}}
+          <Button
+            size="sm"
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href="/chat" />}
+          >
+            Chat
+          </Button>
+{{/if}}
+        </nav>
+        <div className="flex items-center gap-1">
+{{#if useAuth}}
+          {isPending ? null : session ? (
+            <SignOutButton />
+          ) : (
+            <Button
+            size="sm"
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/sign-in" />}
+          >
+            Sign in
+          </Button>
+          )}
+{{/if}}
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+  );
+}

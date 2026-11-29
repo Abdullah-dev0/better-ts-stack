@@ -4,6 +4,13 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 {{/if}}
 // Loads .env before app.module.js reads process.env
 import "dotenv/config";
+{{#if useAi}}
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+{{/if}}
 import helmet from "helmet";
 
 import { AppModule } from "./app.module.js";
@@ -30,6 +37,15 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: env.CORS_ORIGIN, exposedHeaders: ["set-auth-token"] });
 {{else}}
   app.enableCors({ origin: env.CORS_ORIGIN });
+{{/if}}
+{{#if useAi}}
+  // Each message arrives with the whole conversation, so the chat route takes
+  // more than the usual 100 kB. The parser is wrapped so that Nest does not
+  // take it for its own and leave the other routes without one
+  const parseChat = express.json({ limit: "4mb" });
+  app.use("/api/chat", (req: Request, res: Response, next: NextFunction) => {
+    parseChat(req, res, next);
+  });
 {{/if}}
   // Lets modules close database connections when the process is stopped
   app.enableShutdownHooks();

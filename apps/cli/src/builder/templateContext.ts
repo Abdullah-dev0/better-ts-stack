@@ -90,6 +90,10 @@ export function buildTemplateContext(config: ProjectConfig): TemplateContext {
     useCi: config.useCi,
     useProxy: config.app?.role === "web" && config.apiFramework !== "none",
     useRemoteAuth: config.useAuth && config.app?.isOwner === false,
+    hasSessionClient:
+      config.useAuth &&
+      config.app?.isOwner === true &&
+      config.apiFramework !== "none",
     isMonorepoApi: config.app?.role === "api",
     docker: DOCKER_COMMANDS[config.packageManager],
     ciBuildEnv: getCiBuildEnv(config),

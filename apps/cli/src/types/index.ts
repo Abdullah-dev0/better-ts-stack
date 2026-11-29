@@ -211,6 +211,8 @@ export interface TemplateContext {
   useProxy: boolean;
   // Monorepo app that checks sessions with the app running Better Auth
   useRemoteAuth: boolean;
+  // Monorepo app whose Better Auth the other app asks for those sessions
+  hasSessionClient: boolean;
   // The api of a monorepo, which only the web app's proxy calls
   isMonorepoApi: boolean;
   docker: DockerCommands;

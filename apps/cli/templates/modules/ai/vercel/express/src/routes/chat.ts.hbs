@@ -1,11 +1,11 @@
 import {
   convertToModelMessages,
   pipeUIMessageStreamToResponse,
+  safeValidateUIMessages,
   streamText,
   toUIMessageStream,
-  type UIMessage,
 } from "ai";
-import { Request, Response, Router } from "express";
+import { json, Request, Response, Router } from "express";
 
 import { env } from "../env";
 {{#if useAuth}}
@@ -14,16 +14,22 @@ import { requireAuth } from "../middleware/requireAuth";
 
 const router: Router = Router();
 
+// Each message arrives with the whole conversation, so this route takes more
+// than the usual 100 kB
+const parseChat = json({ limit: "4mb" });
+
 {{#unless useAuth}}
 // Without auth anyone can call this route, and every reply is billed to your
 // key: add auth or rate limiting before deploying
 {{/unless}}
 // Streams the model's reply as a UI message stream, the format useChat from
 // @ai-sdk/react reads.{{#if useAuth}} Signed-in users only.{{/if}}
-router.post("/", {{#if useAuth}}requireAuth, {{/if}}async (req: Request, res: Response) => {
-  const { messages } = req.body as { messages?: UIMessage[] };
-  if (!Array.isArray(messages)) {
-    res.status(400).json({ error: "messages must be an array" });
+router.post("/", {{#if useAuth}}requireAuth, {{/if}}parseChat, async (req: Request, res: Response) => {
+  // req.body is undefined when the request is not JSON
+  const body = req.body as { messages?: unknown } | undefined;
+  const messages = await safeValidateUIMessages({ messages: body?.messages });
+  if (!messages.success) {
+    res.status(400).json({ error: "messages must be a list of chat messages" });
     return;
   }
 
@@ -33,7 +39,7 @@ router.post("/", {{#if useAuth}}requireAuth, {{/if}}async (req: Request, res: Re
 
   const result = streamText({
     model: env.AI_MODEL,
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(messages.data),
     abortSignal: controller.signal,
   });
 

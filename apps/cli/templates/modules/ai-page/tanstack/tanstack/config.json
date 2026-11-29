@@ -4,7 +4,9 @@
   "description": "A /chat page that streams the reply from /api/chat, with a stop button",
   "type": "feature",
   "dependencies": {
-    "@tanstack/ai-react": "^1.1.1"
+    "@tanstack/ai-react": "^1.1.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {},
   "scripts": {},

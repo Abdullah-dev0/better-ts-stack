@@ -28,7 +28,8 @@ services:
 {{#if (eq database 'prisma')}}
 
   # PostgreSQL for local development. The port is published so migrations and
-  # the app can also reach it from your machine at localhost:5432
+  # the app can also reach it from your machine at localhost:5432. Only this
+  # machine can: the password is for local use
   db:
     image: postgres:17-alpine
     environment:
@@ -36,7 +37,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -52,7 +53,8 @@ volumes:
 {{#if (eq database 'drizzle')}}
 
   # PostgreSQL for local development. The port is published so migrations and
-  # the app can also reach it from your machine at localhost:5432
+  # the app can also reach it from your machine at localhost:5432. Only this
+  # machine can: the password is for local use
   db:
     image: postgres:17-alpine
     environment:
@@ -60,7 +62,7 @@ volumes:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -78,12 +80,12 @@ volumes:
   # MongoDB for local development, run as a one-node replica set because
   # transactions need one. The health check starts the replica set on first
   # run. The port is published so the app can also reach it from your machine
-  # at localhost:27017
+  # at localhost:27017. Only this machine can: it has no password
   db:
     image: mongo:8
     command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - db-data:/data/db
     healthcheck:

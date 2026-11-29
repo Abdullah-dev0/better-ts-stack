@@ -1,20 +1,19 @@
 import { Suspense } from "react";
 
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
+{{#unless (eq payments 'none')}}
+import { BillingCard } from "@/components/billing-card";
+{{/unless}}
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { EmailVerificationCard } from "@/components/auth/email-verification-card";
-import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -46,7 +45,6 @@ async function DashboardHeader() {
           <p className="text-sm text-muted-foreground">{session.user.email}</p>
         </div>
       </div>
-      <SignOutButton />
     </header>
   );
 }
@@ -74,7 +72,7 @@ async function EmailVerification() {
 
 export default function DashboardPage() {
   return (
-    <main className="min-h-svh bg-muted px-6 py-16 sm:px-10">
+    <main className="flex-1 bg-muted px-6 py-16 sm:px-10">
       <div className="mx-auto flex max-w-5xl flex-col gap-8">
         <Suspense fallback={<DashboardHeaderSkeleton />}>
           <DashboardHeader />
@@ -85,65 +83,22 @@ export default function DashboardPage() {
             <EmailVerification />
           </Suspense>
           <ChangePasswordForm />
+{{#unless (eq payments 'none')}}
+          <BillingCard />
+{{/unless}}
           <Card>
             <CardHeader>
-              <CardTitle>Protected route example</CardTitle>
+              <CardTitle>Next steps</CardTitle>
               <CardDescription>
-                The page is sent right away; the parts that need the user stream
-                in once the server has checked the session.
+                Replace this page with your first signed-in feature.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 text-muted-foreground">
-              <p>
-                <code className="font-mono text-foreground">proxy.ts</code>{" "}
-                sends visitors without a session cookie to the sign-in page.
-                Each part that needs the user calls{" "}
-                <code className="font-mono text-foreground">getSession()</code>{" "}
-                from{" "}
-                <code className="font-mono text-foreground">
-                  lib/session.ts
-                </code>{" "}
-                inside its own{" "}
-                <code className="font-mono text-foreground">
-                  &lt;Suspense&gt;
-                </code>{" "}
-                boundary, and the session is looked up once per request.
-              </p>
-              <p>
-                Check the session on the server like this in every protected
-                page, route handler, and server action.
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Suggested next steps</CardTitle>
-              <CardDescription>
-                Keep the generated auth flow, then customize the app around your
-                product.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 text-muted-foreground">
-              <p>
-                Replace the demo dashboard with your first authenticated page.
-              </p>
-              <p>Extend the schema with profile or onboarding fields.</p>
+            <CardContent className="text-muted-foreground">
               <p>
                 Add a GitHub or Google client ID and secret to .env to turn on
                 social sign-in, and RESEND_API_KEY to send real emails.
               </p>
             </CardContent>
-            <CardFooter>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<Link href="/" />}
-              >
-                Back to home
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-            </CardFooter>
           </Card>
         </section>
       </div>

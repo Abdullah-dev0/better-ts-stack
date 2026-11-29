@@ -38,6 +38,10 @@ export function selectModules(config: ProjectConfig) {
     if (isOwner) modules.push(`payments/${config.payments}`);
     else if (isFullstack) modules.push(`payments-client/${config.payments}`);
   }
+  // The dashboard's upgrade and manage-billing buttons
+  if (config.payments !== "none" && isFullstack) {
+    modules.push(`billing-ui/${config.payments}/${framework}`);
+  }
   if (config.app?.role === "web" && config.apiFramework !== "none") {
     modules.push(`proxy/${framework}`);
   }

@@ -1,5 +1,5 @@
 import type { OpenAIChatModel } from "@tanstack/ai-openai";
-import { Request, Response, Router } from "express";
+import { json, Request, Response, Router } from "express";
 
 import { env } from "../env";
 {{#if useAuth}}
@@ -13,13 +13,17 @@ const loadTanStackAi = () =>
 
 const router: Router = Router();
 
+// Each message arrives with the whole conversation, so this route takes more
+// than the usual 100 kB
+const parseChat = json({ limit: "4mb" });
+
 {{#unless useAuth}}
 // Without auth anyone can call this route, and every reply is billed to your
 // key: add auth or rate limiting before deploying
 {{/unless}}
 // Streams the model's reply as Server-Sent Events, the format useChat from
 // @tanstack/ai-react reads.{{#if useAuth}} Signed-in users only.{{/if}}
-router.post("/", {{#if useAuth}}requireAuth, {{/if}}async (req: Request, res: Response) => {
+router.post("/", {{#if useAuth}}requireAuth, {{/if}}parseChat, async (req: Request, res: Response) => {
   const [{ chat, chatParamsFromRequestBody, toServerSentEventsResponse }, { openaiText }] =
     await loadTanStackAi();
 

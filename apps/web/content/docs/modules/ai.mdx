@@ -16,7 +16,11 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 The `/chat` page shows three bouncing dots, the way ChatGPT does, from the moment you send until the first words of the reply arrive. Screen readers hear "Thinking", and the dots stay still when reduced motion is on.
 
+Replies render as Markdown, without raw HTML or images, and the list scrolls with a growing reply until you scroll up.
+
 In a [monorepo](/docs/modules/monorepo), the route runs in the app that owns users and data, and `apps/web` always has the page.
+
+Each request carries the whole conversation. Express and NestJS accept up to 4 MB on this route; change the limit in the chat route (Express) or `src/main.ts` (NestJS).
 
 With auth, only signed-in users can use the chat: `POST /api/chat` answers `401` without a session, and `/chat` sends visitors to the sign-in page.
 

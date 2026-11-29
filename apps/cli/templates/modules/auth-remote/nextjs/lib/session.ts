@@ -26,7 +26,12 @@ export const getSession = cache(async (): Promise<Session | null> => {
     headers: { cookie: (await headers()).get("cookie") ?? "" },
     cache: "no-store",
   });
-  return response.ok ? ((await response.json()) as Session | null) : null;
+  // Signed out is a 200 with null, so any other status is a failure, which
+  // must not look like a signed-out visitor
+  if (!response.ok) {
+    throw new Error(`Session check failed with status ${response.status}`);
+  }
+  return (await response.json()) as Session | null;
 });
 
 // The providers whose keys are set in the api's .env, listed in AUTH_PROVIDERS

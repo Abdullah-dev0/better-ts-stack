@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 
+import { SiteHeader } from "@/components/site-header";
 import { cn } from "@/lib/utils";
 
 import "./globals.css";
@@ -18,7 +19,11 @@ const fontMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "better-ts-stack starter",
   description: "Generated with better-ts-stack",
+  icons: { icon: "/favicon.svg" },
 };
+
+// Applies the saved theme, or the system's, before the page is painted
+const themeScript = `try{const t=localStorage.getItem("theme");document.documentElement.classList.toggle("dark",t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)}catch{}`;
 
 export default function RootLayout({
   children,
@@ -29,8 +34,16 @@ export default function RootLayout({
     <html
       lang="en"
       className={cn("font-sans antialiased", fontSans.variable, fontMono.variable)}
+      // The script below adds the dark class before React loads
+      suppressHydrationWarning
     >
-      <body>{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="flex min-h-svh flex-col">
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }

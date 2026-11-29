@@ -1,0 +1,10 @@
+{
+  "id": "billing-ui",
+  "name": "Polar billing card",
+  "description": "Upgrade and manage-billing buttons on the dashboard, through Polar",
+  "type": "feature",
+  "dependencies": {},
+  "devDependencies": {},
+  "scripts": {},
+  "envVars": {}
+}

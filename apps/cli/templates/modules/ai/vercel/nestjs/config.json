@@ -4,6 +4,7 @@
   "description": "A streaming chat endpoint on the Vercel AI SDK, cancelled when the client stops",
   "type": "feature",
   "dependencies": {
+    "express": "^5.3.0",
     "ai": "^7.0.179"
   },
   "devDependencies": {},

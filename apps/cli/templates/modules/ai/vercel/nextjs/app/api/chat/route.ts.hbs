@@ -2,9 +2,9 @@ import {
   consumeStream,
   convertToModelMessages,
   createUIMessageStreamResponse,
+  safeValidateUIMessages,
   streamText,
   toUIMessageStream,
-  type UIMessage,
 } from "ai";
 {{#if useAuth}}
 
@@ -24,12 +24,14 @@ export async function POST(req: Request) {
   }
 
 {{/if}}
-  const { messages } = (await req.json().catch(() => ({}))) as {
-    messages?: UIMessage[];
-  };
-  if (!Array.isArray(messages)) {
+  // A body that is not JSON, or is JSON null, counts as having no messages
+  const body = (await req.json().catch(() => null)) as {
+    messages?: unknown;
+  } | null;
+  const messages = await safeValidateUIMessages({ messages: body?.messages });
+  if (!messages.success) {
     return Response.json(
-      { error: "messages must be an array" },
+      { error: "messages must be a list of chat messages" },
       { status: 400 }
     );
   }
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
   const result = streamText({
     // A Vercel AI Gateway model id; AI_GATEWAY_API_KEY is read from .env
     model: process.env.AI_MODEL ?? "anthropic/claude-sonnet-5.5",
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(messages.data),
     abortSignal: req.signal,
   });
 

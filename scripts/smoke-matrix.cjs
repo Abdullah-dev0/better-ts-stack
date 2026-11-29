@@ -57,7 +57,7 @@ async function main() {
       checks =
         framework === "express" || framework === "nestjs"
           ? await backendChecks(c.config.useAuth, c.config.useRateLimit)
-          : await fullstackChecks(c.config.useAuth);
+          : await fullstackChecks(c.config.useAuth, c.config.payments);
       checks.push(...(await aiChecks(c.config)));
     } catch (error) {
       checks = [["server", "running", error.message]];

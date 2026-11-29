@@ -11,6 +11,7 @@ const {
   backendChecks,
   fullstackChecks,
   paymentChecks,
+  request,
   waitForServer,
 } = require("./http-checks.cjs");
 const { inScope } = require("./samples.cjs");
@@ -166,12 +167,29 @@ async function checkCase(c, log) {
   const checks =
     framework === "express" || framework === "nestjs"
       ? await backendChecks(c.config.useAuth, c.config.useRateLimit)
-      : await fullstackChecks(c.config.useAuth);
+      : await fullstackChecks(c.config.useAuth, c.config.payments);
   return [
     ...checks,
     ...(await aiChecks(c.config)),
     ...(await paymentChecks(c.config)),
+    ...(await databaseRestartChecks(log, c)),
   ];
+}
+
+// The app must outlive its database restarting, which closes the connections
+// it holds open. Runs last, as the database is new to the app afterwards
+async function databaseRestartChecks(log, c) {
+  if (!DATABASES[c.config.database]) return [];
+  if (!run(log, "docker", ["restart", DB_CONTAINER]))
+    return [["database restart", "done", "failed"]];
+  // Time for the app to hear that its connections closed
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  const isBackend = framework === "express" || framework === "nestjs";
+  const status = await request(isBackend ? "/health" : "/").then(
+    (response) => response.status,
+    (error) => error.message,
+  );
+  return [["app still running after a database restart", 200, status]];
 }
 
 // Fails at once when another program holds the app port: otherwise every

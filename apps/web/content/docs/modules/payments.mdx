@@ -14,8 +14,9 @@ You get:
 - a customer at the provider: Stripe creates it when the user signs up, Polar at the user's first checkout
 - checkout and the provider's customer portal, opened from the auth client
 - a webhook route that checks each event's signature
+- on Next.js and TanStack Start, a billing card on the dashboard with Upgrade and Manage billing buttons
 
-There is no pricing page and no plan list. Add your products in the provider's dashboard, then call checkout from your own button.
+There is no pricing page and no plan list. Add your products in the provider's dashboard. The billing card sells one of them. With Stripe it is the plan named `pro`. With Polar it is the product whose ID you paste into `PRODUCT_ID` in `components/billing-card.tsx` (`src/components/billing-card.tsx` on TanStack Start).
 
 | Flag                | Keys in `.env`                                               | Webhook                         |
 | ------------------- | ------------------------------------------------------------ | ------------------------------- |

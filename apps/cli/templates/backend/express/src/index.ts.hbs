@@ -64,14 +64,16 @@ app.use("/api/auth", (req: Request, _res: Response, next: NextFunction) => {
 // Auth reads the request body itself, so it is mounted before express.json()
 app.all("/api/auth/*splat", toNodeHandler(auth));
 {{/if}}
+{{#if useAi}}
+// Before the parsers below: the chat route reads its own body, which can be
+// larger than their 100 kB limit
+app.use("/api/chat", chatRouter);
+{{/if}}
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use("/health", healthRouter);
-{{#if useAi}}
-app.use("/api/chat", chatRouter);
-{{/if}}
 {{#if (or useAuth useRemoteAuth)}}
 app.use("/api/me", meRouter);
 {{/if}}

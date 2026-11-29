@@ -1,0 +1,80 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
+
+{{#unless (eq payments 'none')}}
+import { BillingCard } from "~/components/billing-card";
+{{/unless}}
+import { ChangePasswordForm } from "~/components/auth/change-password-form";
+import { EmailVerificationCard } from "~/components/auth/email-verification-card";
+import { Badge } from "~/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
+import { getSession } from "~/lib/auth-functions";
+
+export const Route = createFileRoute("/dashboard")({
+  beforeLoad: async () => {
+    const session = await getSession();
+
+    if (!session) {
+      throw redirect({ to: "/sign-in" });
+    }
+
+    return { user: session.user };
+  },
+  component: Dashboard,
+});
+
+function Dashboard() {
+  const user = Route.useRouteContext({ select: (ctx) => ctx.user });
+
+  return (
+    <main className="flex-1 bg-muted px-6 py-16 sm:px-10">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8">
+        <header className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-3">
+            <Badge variant="secondary">
+              <ShieldCheck data-icon="inline-start" />
+              Authenticated session
+            </Badge>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-3xl font-semibold tracking-tight">
+                Welcome {user.name}
+              </h1>
+              <p className="text-sm text-muted-foreground">{user.email}</p>
+            </div>
+          </div>
+        </header>
+
+        <section className="grid gap-5 md:grid-cols-2">
+          <EmailVerificationCard
+            email={user.email}
+            emailVerified={user.emailVerified}
+          />
+          <ChangePasswordForm />
+{{#unless (eq payments 'none')}}
+          <BillingCard />
+{{/unless}}
+          <Card>
+            <CardHeader>
+              <CardTitle>Next steps</CardTitle>
+              <CardDescription>
+                Replace this page with your first signed-in feature.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-muted-foreground">
+              <p>
+                Add a GitHub or Google client ID and secret to .env to turn on
+                social sign-in, and RESEND_API_KEY to send real emails.
+              </p>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
+    </main>
+  );
+}

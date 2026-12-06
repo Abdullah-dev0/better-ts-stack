@@ -86,6 +86,16 @@ export async function listModuleFiles(moduleDir: string): Promise<string[]> {
     });
 }
 
+// Template text shared by several modules, written as {{> name}} in their
+// .hbs files. Rendered with the including template's context
+const PARTIALS_DIR = path.join(__dirname, "../../templates/partials");
+for (const file of fs.readdirSync(PARTIALS_DIR)) {
+  Handlebars.registerPartial(
+    path.basename(file, TEMPLATE_EXTENSION),
+    fs.readFileSync(path.join(PARTIALS_DIR, file), "utf-8")
+  );
+}
+
 // Compiles and renders template content with Handlebars and provided context
 export function compileTemplate(
   content: string,

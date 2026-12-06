@@ -1,13 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 
 import { authClient } from "~/lib/auth-client";
+import { sessionQuery } from "~/lib/auth-functions";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 
 export function SignOutButton() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +28,8 @@ export function SignOutButton() {
               return;
             }
 
+            // The cached session belongs to the visitor before this change
+            queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
             navigate({ to: "/sign-in" });
           });
         }}

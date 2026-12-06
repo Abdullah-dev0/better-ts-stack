@@ -3,13 +3,13 @@ import { createFileRoute{{#if useAuth}}, redirect{{/if}} } from "@tanstack/react
 import { Chat } from "~/components/chat";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 {{#if useAuth}}
-import { getSession } from "~/lib/auth-functions";
+import { sessionQuery } from "~/lib/auth-functions";
 {{/if}}
 
 export const Route = createFileRoute("/chat")({
 {{#if useAuth}}
-  beforeLoad: async () => {
-    if (!(await getSession())) {
+  beforeLoad: async ({ context }) => {
+    if (!(await context.queryClient.fetchQuery(sessionQuery))) {
       throw redirect({ to: "/sign-in" });
     }
   },

@@ -3,7 +3,7 @@ import { confirm, info, text } from "../ui";
 import { validateProjectPath } from "../validators";
 import { ask } from "./stack";
 
-export { collectStackChoices, detectPackageManager } from "./stack";
+export { collectStackChoices, detectPackageManager, mustApiOwn } from "./stack";
 
 // Returns the project path from the command line, or asks for it
 export async function collectProjectPath(

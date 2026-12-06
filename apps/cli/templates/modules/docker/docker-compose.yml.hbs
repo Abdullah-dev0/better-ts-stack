@@ -7,11 +7,7 @@ services:
       - .env
     environment:
       - NODE_ENV=production
-{{#if (eq database 'prisma')}}
-      # Inside Docker the database is the "db" service, not localhost
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres
-{{/if}}
-{{#if (eq database 'drizzle')}}
+{{#if (or (eq database 'prisma') (eq database 'drizzle'))}}
       # Inside Docker the database is the "db" service, not localhost
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres
 {{/if}}
@@ -25,32 +21,7 @@ services:
         condition: service_healthy
 {{/unless}}
     restart: unless-stopped
-{{#if (eq database 'prisma')}}
-
-  # PostgreSQL for local development. The port is published so migrations and
-  # the app can also reach it from your machine at localhost:5432. Only this
-  # machine can: the password is for local use
-  db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: postgres
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-volumes:
-  db-data:
-{{/if}}
-{{#if (eq database 'drizzle')}}
+{{#if (or (eq database 'prisma') (eq database 'drizzle'))}}
 
   # PostgreSQL for local development. The port is published so migrations and
   # the app can also reach it from your machine at localhost:5432. Only this

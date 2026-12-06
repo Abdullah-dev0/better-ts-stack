@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     // A Vercel AI Gateway model id; AI_GATEWAY_API_KEY is read from .env
-    model: process.env.AI_MODEL ?? "anthropic/claude-sonnet-5.5",
+    model: process.env.AI_MODEL ?? "{{aiModel}}",
     messages: await convertToModelMessages(messages.data),
     abortSignal: req.signal,
   });

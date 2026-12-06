@@ -22,8 +22,8 @@ const BACKEND_ENTRY_FILES: Partial<Record<Framework, string>> = {
   nestjs: "dist/main.js",
 };
 
-// Replaces Handlebars variables within script command strings
-export function processScriptVariables(
+// Replaces Handlebars variables within script commands and .env values
+export function processTemplateValues(
   scripts: Record<string, string>,
   context: TemplateContext
 ): Record<string, string> {
@@ -39,7 +39,7 @@ export function processScriptVariables(
       throw buildError(
         error,
         "TEMPLATE_SCRIPT_ERROR",
-        `Failed to process script "${scriptName}"`
+        `Failed to process "${scriptName}"`
       );
     }
   }
@@ -68,9 +68,12 @@ export function mergeConfigurations(
     Object.assign(merged.overrides, module.overrides);
     Object.assign(
       merged.scripts,
-      processScriptVariables(module.scripts, context)
+      processTemplateValues(module.scripts, context)
     );
-    Object.assign(merged.envVars, module.envVars);
+    Object.assign(
+      merged.envVars,
+      processTemplateValues(module.envVars, context)
+    );
   }
 
   return merged;

@@ -5,6 +5,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 
 import { getModule } from "../modules/registry";
+import { getEnvSteps, getMongoAuthSteps } from "../output/nextSteps";
 import {
   buildError,
   MergedConfig,
@@ -15,7 +16,13 @@ import {
 import { loadBuildInputs } from "./buildPlanner";
 import { generatePnpmWorkspace } from "./configGenerator";
 import { copyModuleFiles, processTemplateFiles } from "./fileProcessor";
-import { API_PORT, MonorepoApp, TURBO_VERSION, WEB_PORT } from "./monorepoApps";
+import {
+  API_PORT,
+  getMonorepoApps,
+  MonorepoApp,
+  TURBO_VERSION,
+  WEB_PORT,
+} from "./monorepoApps";
 import { buildTemplateContext, getCiBuildEnv } from "./templateContext";
 
 // Used when the package manager cannot be asked for its version; Turborepo
@@ -216,23 +223,9 @@ export function generateMonorepoNextSteps(
       /\s/.test(relativeDir) ? `cd "${relativeDir}"` : `cd ${relativeDir}`
     );
   }
-  if (config.database !== "none") {
-    steps.push(`Review ${owner}/.env and set your database connection details`);
-  }
-  if (config.ai === "vercel") {
-    steps.push(`Set AI_GATEWAY_API_KEY in ${owner}/.env`);
-  } else if (config.ai === "tanstack") {
-    steps.push(`Set OPENAI_API_KEY in ${owner}/.env`);
-  }
-  if (config.payments === "stripe") {
-    steps.push(
-      `Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in ${owner}/.env`
-    );
-  } else if (config.payments === "polar") {
-    steps.push(
-      `Set POLAR_ACCESS_TOKEN and POLAR_WEBHOOK_SECRET in ${owner}/.env`
-    );
-  }
+  // The owner's .env holds the database URL and every key
+  const ownerApp = getMonorepoApps(config).find((app) => app.dir === owner);
+  if (ownerApp) steps.push(...getEnvSteps(ownerApp.config, `${owner}/.env`));
   if (!depsInstalled) steps.push(`${pm} install`);
 
   if (config.database === "prisma") {
@@ -244,6 +237,8 @@ export function generateMonorepoNextSteps(
       `cd ${owner} && ${pm} run db:generate && ${pm} run db:migrate && cd ../..`
     );
   }
+
+  if (ownerApp) steps.push(...getMongoAuthSteps(ownerApp.config));
 
   steps.push(
     `${pm} run dev`,

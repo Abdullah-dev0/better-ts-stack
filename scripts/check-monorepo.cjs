@@ -2,7 +2,6 @@
 // Usage: node scripts/check-monorepo.cjs <matrix.json> [case-name]
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
 const {
   PORT,
   DUMMY_PAYMENT_ENV,
@@ -13,6 +12,7 @@ const {
   waitForServer,
 } = require("./http-checks.cjs");
 
+const { reportCase, spawnTree } = require("./lib.cjs");
 const { inScope } = require("./samples.cjs");
 
 const API_PORT = 3001;
@@ -25,25 +25,6 @@ if (process.platform === "win32" && matrix.root.length > 90) {
   );
 }
 const filter = process.argv[3];
-
-function spawnTree(command, cwd, fd, env = {}) {
-  // One command string: Node.js deprecates arguments passed with shell
-  const child = spawn(command, {
-    cwd,
-    stdio: ["ignore", fd, fd],
-    shell: true,
-    detached: process.platform !== "win32",
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", ...env },
-  });
-  // The package manager runs the real work as a grandchild, and killing the
-  // shell alone leaves it running: stop the whole tree
-  const stop = () => {
-    if (process.platform === "win32")
-      spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
-    else process.kill(-child.pid, "SIGKILL");
-  };
-  return { child, stop };
-}
 
 // Resolves with the exit code, or null when the command ran past 15 minutes
 function run(command, cwd, fd) {
@@ -83,11 +64,7 @@ async function monorepoChecks({ apiFramework, useAuth, owner, database }) {
   }
 
   checks.push(
-    [
-      "GET /api/me without a session",
-      401,
-      (await request("/api/me")).status,
-    ],
+    ["GET /api/me without a session", 401, (await request("/api/me")).status],
     // One app asks the other for every session, from its own address: a per-IP
     // limit there would turn away every visitor at once
     [
@@ -243,11 +220,7 @@ async function main() {
     }
     fs.closeSync(fd);
 
-    const failed = checks.filter(([, expected, actual]) => expected !== actual);
-    results.push({ name: c.name, log, checks, failed: failed.length });
-    console.log(c.name, failed.length ? "FAIL" : "ok");
-    for (const [label, expected, actual] of failed)
-      console.log(`  ${label}: expected ${expected}, got ${actual}`);
+    reportCase(results, c.name, log, checks);
   }
   fs.writeFileSync(
     path.join(matrix.root, "monorepo-results.json"),

@@ -1,10 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert } from "lucide-react";
 import { useForm } from "react-hook-form";
 
 import { authClient } from "~/lib/auth-client";
+import { sessionQuery } from "~/lib/auth-functions";
 import {
   getAuthErrorMessage,
   signUpSchema,
@@ -34,6 +36,7 @@ import { SocialButtons } from "./social-buttons";
 
 export function SignUpForm({ providers }: { providers: SocialProvider[] }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [authError, setAuthError] = useState<string | null>(null);
   const form = useForm<SignUpValues>({
@@ -62,6 +65,8 @@ export function SignUpForm({ providers }: { providers: SocialProvider[] }) {
         return;
       }
 
+      // The cached session belongs to the visitor before this change
+      queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
       navigate({ to: "/dashboard" });
     });
   });

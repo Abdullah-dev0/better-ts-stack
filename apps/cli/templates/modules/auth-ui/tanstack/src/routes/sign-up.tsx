@@ -2,14 +2,14 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { SignUpForm } from "~/components/auth/sign-up-form";
 import { Badge } from "~/components/ui/badge";
-import { getSession, getSocialProviders } from "~/lib/auth-functions";
+import { sessionQuery, socialProvidersQuery } from "~/lib/auth-functions";
 
 export const Route = createFileRoute("/sign-up")({
-  beforeLoad: async () => {
-    // Two independent server calls, made at the same time
+  beforeLoad: async ({ context }) => {
+    // Two independent lookups, made at the same time
     const [session, providers] = await Promise.all([
-      getSession(),
-      getSocialProviders(),
+      context.queryClient.fetchQuery(sessionQuery),
+      context.queryClient.fetchQuery(socialProvidersQuery),
     ]);
 
     if (session) {

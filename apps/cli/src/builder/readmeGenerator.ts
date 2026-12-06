@@ -7,6 +7,7 @@ import {
   buildError,
   Database,
   Framework,
+  getAppDuties,
   MergedConfig,
   ProjectConfig,
 } from "../types";
@@ -46,7 +47,7 @@ export function renderReadme(
   const isFullstack = config.applicationType === "fullstack";
   // A monorepo app that does not own users and data: Better Auth, the AI chat
   // route, and the payments plugin run in the other app
-  const isRemote = config.app?.isOwner === false;
+  const isRemote = !getAppDuties(config).isOwner;
   const lines: string[] = [
     `# ${config.projectName}`,
     "",

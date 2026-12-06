@@ -96,6 +96,12 @@ async function askDatabase(): Promise<Database | symbol> {
   });
 }
 
+// Better Auth in the web app stores its users in the database, so auth
+// without one runs in the api
+export function mustApiOwn(useAuth: boolean, database: Database): boolean {
+  return useAuth && database === "none";
+}
+
 // The monorepo app that owns users and data. It is asked only when there is
 // a server and something to own; every other case is settled here and said
 async function askOwner(
@@ -251,8 +257,7 @@ export async function collectStackChoices(
   const owner = await askOwner(preset.owner, {
     hasServer,
     hasData: database !== "none" || ai !== "none",
-    // Better Auth in the web app stores its users in the database
-    mustBeApi: useAuth && database === "none",
+    mustBeApi: mustApiOwn(useAuth, database),
   });
 
   // Better Auth limits its own endpoints, so only the backends offer this; a

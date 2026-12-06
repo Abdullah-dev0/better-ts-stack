@@ -188,8 +188,6 @@ export interface DockerCommands {
   install: string;
   // Installs production dependencies only
   installProduction: string;
-  // Removes the download cache so it does not ship in the image
-  cleanCache: string;
   // Prefix for package.json scripts: "npm run", "pnpm run", "bun run"
   run: string;
 }
@@ -204,6 +202,8 @@ export interface TemplateContext {
   useAuth: boolean;
   ai: string;
   useAi: boolean;
+  // The default AI_MODEL of the chosen SDK
+  aiModel: string;
   payments: string;
   useRateLimit: boolean;
   useCi: boolean;
@@ -321,4 +321,31 @@ export function getApplicationType(framework: Framework): ApplicationType {
   return backendFrameworkOptions.some((option) => option.value === framework)
     ? "backend"
     : "fullstack";
+}
+
+// What one app runs, decided here once. A single project runs everything. In
+// a monorepo the owner runs Better Auth, the AI chat route, and the payments
+// plugin, and the other app asks the owner for each session
+export interface AppDuties {
+  isOwner: boolean;
+  // The monorepo api
+  isApi: boolean;
+  // The web app that forwards /api/* to the api
+  hasProxy: boolean;
+  // The other app asks this one for every visitor's session
+  servesSessions: boolean;
+}
+
+export function getAppDuties(config: ProjectConfig): AppDuties {
+  const isOwner = config.app?.isOwner ?? true;
+  return {
+    isOwner,
+    isApi: config.app?.role === "api",
+    hasProxy: config.app?.role === "web" && config.apiFramework !== "none",
+    servesSessions:
+      config.useAuth &&
+      config.app !== undefined &&
+      isOwner &&
+      config.apiFramework !== "none",
+  };
 }

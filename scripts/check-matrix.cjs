@@ -2,11 +2,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
+const { readFramework } = require("./lib.cjs");
 const { inScope } = require("./samples.cjs");
 const matrix = JSON.parse(fs.readFileSync(process.argv[2]));
-const framework = process.argv[3];
-if (!["express", "nestjs", "nextjs", "tanstack"].includes(framework))
-  throw new Error("Choose express, nestjs, nextjs, or tanstack");
+const framework = readFramework(process.argv[3]);
 const filter = process.argv[4];
 // Cases are independent folders, so several install and build at once
 const CONCURRENCY = Number(

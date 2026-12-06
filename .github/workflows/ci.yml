@@ -23,6 +23,9 @@ on:
       - "package-lock.json"
       - "turbo.json"
       - ".github/workflows/ci.yml"
+  # Started by update-deps.yml on its pull request, which GITHUB_TOKEN cannot
+  # trigger, and by hand
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

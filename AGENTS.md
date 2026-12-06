@@ -49,7 +49,11 @@ npm run type:check     # TypeScript check (no emit)
 
 Template checks: `npm run test:templates` (optionally `-- <output-dir>`), then `node scripts/check-matrix.cjs <matrix.json> express`, `nestjs`, `nextjs`, or `tanstack` (install, build, type-check, lint). After that, `node scripts/smoke-matrix.cjs <matrix.json> <framework>` starts the built projects without a database in production mode and checks HTTP responses, and `node scripts/docker-matrix.cjs <matrix.json> <framework>` builds each Docker image (npm, pnpm, and bun) and runs the same checks against real PostgreSQL and MongoDB containers (needs Docker). `node scripts/check-monorepo.cjs <matrix.json>` installs, builds, type-checks, and lints the `--monorepo` cases at their root, then starts both apps and checks them through the web app's proxy.
 
-`npm run test:all` runs everything below on the sample, start to finish, and is the check before a release (needs Docker running, or `SKIP_DOCKER=1`; `-- --full` runs every combination). `test:templates` generates and asserts every combination (under a minute). The slow scripts above (check, smoke, Docker, monorepo) run only the cases marked `sample` in `matrix.json`: every pair of options for local projects, every single option for Docker and monorepos, plus one project with everything on (`scripts/samples.cjs`; pull requests run this). When you add a feature or option, you must also (1) add it to the loops in `scripts/generate-matrix.cjs` and the dimension lists in `scripts/samples.cjs`, so the sample covers it, and (2) add a probe for what it does to `scripts/http-checks.cjs`. The user does not do this by hand and should not need to set `BTS_CASES`. After changing one feature, run only its cases with `BTS_CASES=<regex on the case name>` (for example `-auth-`); `FULL_MATRIX=1` runs everything (the weekly `full-matrix.yml` workflow; it does not block a release, which needs only green CI on its pull request and a short manual check of what it adds); a case name as the last argument runs that case alone. `check-matrix.cjs` runs 4 cases at once (`BTS_CONCURRENCY`).
+`npm run test:all` runs everything below on the sample, start to finish (needs Docker running, or `SKIP_DOCKER=1`; `-- --full` runs every combination). On Windows it takes hours, so do not run it by default: CI runs the same sample on every pull request and every push to `main`, split into parallel jobs on Linux and Windows. Locally, run `test:templates` and only the cases of what you changed (`BTS_CASES`, below). `test:templates` generates and asserts every combination (under a minute). The slow scripts above (check, smoke, Docker, monorepo) run only the cases marked `sample` in `matrix.json`: every pair of options for local projects, every single option for Docker and monorepos, plus one project with everything on (`scripts/samples.cjs`; pull requests run this). When you add a feature or option, you must also (1) add it to the loops in `scripts/generate-matrix.cjs` and the dimension lists in `scripts/samples.cjs`, so the sample covers it, and (2) add a probe for what it does to `scripts/http-checks.cjs`. The user does not do this by hand and should not need to set `BTS_CASES`. After changing one feature, run only its cases with `BTS_CASES=<regex on the case name>` (for example `-auth-`); `FULL_MATRIX=1` runs everything (the weekly `full-matrix.yml` workflow; it does not block a release, which needs only green CI on its pull request or its push to `main` and a short manual check of what it adds); a case name as the last argument runs that case alone. `check-matrix.cjs` runs 4 cases at once (`BTS_CONCURRENCY`).
+
+### Updating template dependencies
+
+The versions written into generated projects are hardcoded in the templates' `config.json` files (and `TURBO_VERSION` in `apps/cli/src/builder/monorepoApps.ts`), like create-t3-app and create-next-app do, never `latest`. Before a release, run `npm run deps:update` (`-- --check` only lists): it moves each version to the newest release on npm in the same major and lists newer majors, which are upgraded by hand and tested. Then run `npm run test:templates` and let CI run the sample. The weekly `update-deps.yml` workflow does the same on Mondays and opens (or updates) a `deps/update` pull request with CI started on it, so usually you only merge it once CI is green.
 
 No test framework configured. When added: CLI: `npx vitest run <file>`, Client: `npx jest <file>`
 
@@ -153,7 +157,6 @@ app/
 └── api/               # API routes
 components/
 ├── ui/                # UI primitives (Radix, shadcn-style)
-├── motion/            # Animation components
 └── *.tsx              # Feature components
 ```
 
@@ -168,13 +171,13 @@ Patterns: Next.js App Router, Server Components default, Tailwind CSS v4, Radix 
 
 ## Module System
 
-Modules in `apps/cli/templates/modules/` have `ModuleConfig` with: id, name, type ("base" | "database" | "feature"), dependencies, devDependencies, overrides, scripts, envVars. Every file ending in `.hbs` is rendered with Handlebars and written without the extension; other files are copied as they are.
+Modules in `apps/cli/templates/modules/` have `ModuleConfig` with: id, name, type ("base" | "database" | "feature"), dependencies, devDependencies, overrides, scripts, envVars. Every file ending in `.hbs` is rendered with Handlebars and written without the extension; other files are copied as they are. A file several modules share word for word lives once in `templates/partials/`, and each module's `.hbs` file includes it with `{{> name}}`.
 
 ## Dependencies
 
 **CLI:** @clack/core, fs-extra, handlebars, zod
 
-**Web:** next, react 19, @radix-ui/react-slot, tailwindcss v4, motion, fumadocs-ui, lucide-react
+**Web:** next, react 19, tailwindcss v4, fumadocs-ui, lucide-react
 
 **Shared packages:** `@better-ts-stack/eslint-config`, `@better-ts-stack/prettier-config`
 

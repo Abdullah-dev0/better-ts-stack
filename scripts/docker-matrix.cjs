@@ -14,11 +14,10 @@ const {
   request,
   waitForServer,
 } = require("./http-checks.cjs");
+const { readFramework, reportCase } = require("./lib.cjs");
 const { inScope } = require("./samples.cjs");
 const matrix = JSON.parse(fs.readFileSync(process.argv[2]));
-const framework = process.argv[3];
-if (!["express", "nestjs", "nextjs", "tanstack"].includes(framework))
-  throw new Error("Choose express, nestjs, nextjs, or tanstack");
+const framework = readFramework(process.argv[3]);
 const filter = process.argv[4];
 
 const NETWORK = "bts-test";
@@ -232,11 +231,7 @@ async function main() {
     run(log, "docker", ["logs", APP_CONTAINER]);
     removeContainers(log);
 
-    const failed = checks.filter(([, expected, actual]) => expected !== actual);
-    results.push({ name: c.name, log, checks, failed: failed.length });
-    console.log(c.name, failed.length ? "FAIL" : "ok");
-    for (const [label, expected, actual] of failed)
-      console.log(`  ${label}: expected ${expected}, got ${actual}`);
+    reportCase(results, c.name, log, checks);
   }
 
   run(setupLog, "docker", ["network", "rm", NETWORK]);

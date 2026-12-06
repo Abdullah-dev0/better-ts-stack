@@ -362,7 +362,7 @@ If Better Auth is selected (requires a database), the auth module also generates
 
 - `src/lib/auth.ts` calls `betterAuth()` with `tanstackStartCookies()` and the matching adapter
 - `src/lib/auth-client.ts` calls `createAuthClient()` for client components
-- `src/lib/auth-functions.ts` has the `getSession()` server function, built on `createServerFn` and `auth.api.getSession`
+- `src/lib/auth-functions.ts` has the `getSession()` server function, built on `createServerFn` and `auth.api.getSession`, and `sessionQuery`, the same lookup as a TanStack Query query
 - `src/routes/api/auth/$.ts` is the Better Auth route handler, through `auth.handler(request)`
 - `src/routes/sign-in.tsx` and `src/routes/sign-up.tsx` are the sign-in and sign-up routes. Their `beforeLoad` redirects when you are signed in
 - `src/routes/dashboard.tsx` is a protected route that calls `redirect({ to: "/sign-in" })` in `beforeLoad`
@@ -386,10 +386,12 @@ export const auth = betterAuth({
 ```
 
 <Callout type="info">
-  `setupRouterSsrQueryIntegration` connects TanStack Query to router SSR.
-  Authentication is checked separately by `getSession()` in each route's
-  `beforeLoad`, and protected routes expose the returned user through route
-  context.
+  `setupRouterSsrQueryIntegration` connects TanStack Query to router SSR. Each
+  guarded route reads `sessionQuery` from the router's `queryClient` in its
+  `beforeLoad`, so moving between pages or hovering a link reuses the session
+  for 30 seconds instead of asking the server each time. The sign-in, sign-up,
+  and sign-out components remove the cached session. Protected routes expose
+  the returned user through route context.
 </Callout>
 
 ---

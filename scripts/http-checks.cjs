@@ -337,11 +337,7 @@ async function paymentChecks({ payments }) {
       body: '{"type":"smoke.test","data":{}}',
     });
   return [
-    [
-      `POST ${pathname} with a bad signature`,
-      expected,
-      (await send()).status,
-    ],
+    [`POST ${pathname} with a bad signature`, expected, (await send()).status],
     // The provider's events must never be rate limited
     [
       `${BURST} events to ${pathname}`,

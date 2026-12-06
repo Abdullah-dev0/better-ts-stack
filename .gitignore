@@ -69,3 +69,8 @@ temp/
 .turbo
 # Local bug tracking notes
 KNOWN_ISSUES.md
+# Local roadmap
+ROADMAP.md
+
+# Remotion video project
+/video/

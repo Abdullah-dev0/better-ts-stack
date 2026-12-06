@@ -20,13 +20,7 @@ COPY . .
 # next build loads the auth route, which initializes Better Auth. The build gets
 # a placeholder secret for this command only; the real one is supplied at runtime.
 {{/if}}
-{{#if (eq database 'prisma')}}
-RUN {{#if useAuth}}BETTER_AUTH_SECRET="build-only-placeholder-secret-not-used-at-runtime" {{/if}}DATABASE_URL="postgresql://postgres:postgres@localhost:5432/postgres" {{docker.run}} build
-{{else if (eq database 'mongoose')}}
-RUN {{#if useAuth}}BETTER_AUTH_SECRET="build-only-placeholder-secret-not-used-at-runtime" {{/if}}MONGODB_URI="mongodb://localhost:27017/build" {{docker.run}} build
-{{else}}
-RUN {{#if useAuth}}BETTER_AUTH_SECRET="build-only-placeholder-secret-not-used-at-runtime" {{/if}}{{docker.run}} build
-{{/if}}
+RUN {{#each ciBuildEnv}}{{name}}="{{value}}" {{/each}}{{docker.run}} build
 
 # Production stage
 FROM node:24-alpine AS runner
@@ -62,13 +56,7 @@ RUN {{docker.install}}
 
 COPY . .
 
-{{#if (eq database 'prisma')}}
-RUN DATABASE_URL="postgresql://postgres:postgres@localhost:5432/postgres" {{docker.run}} build
-{{else if (eq database 'mongoose')}}
-RUN MONGODB_URI="mongodb://localhost:27017/build" {{docker.run}} build
-{{else}}
-RUN {{docker.run}} build
-{{/if}}
+RUN {{#each ciBuildEnv}}{{name}}="{{value}}" {{/each}}{{docker.run}} build
 
 # Production stage. Nitro bundles the server and the dependencies it needs
 # into .output, so no install is needed here
@@ -104,30 +92,30 @@ RUN {{docker.install}}
 
 COPY . .
 
-{{#if (eq database 'prisma')}}
-RUN DATABASE_URL="postgresql://postgres:postgres@localhost:5432/postgres" {{docker.run}} build
-{{else if (eq database 'mongoose')}}
-RUN MONGODB_URI="mongodb://localhost:27017/build" {{docker.run}} build
-{{else}}
-RUN {{docker.run}} build
+RUN {{#each ciBuildEnv}}{{name}}="{{value}}" {{/each}}{{docker.run}} build
+
+# Production dependencies, installed in their own stage so that the package
+# manager and its download cache stay out of the final image
+FROM node:24-alpine AS deps
+WORKDIR /app
+{{#if docker.setup}}
+{{docker.setup}}
 {{/if}}
+
+COPY {{docker.manifests}} ./
+RUN {{docker.installProduction}}
 
 # Production stage
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-{{#if docker.setup}}
-{{docker.setup}}
-{{/if}}
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 appuser
 
-COPY {{docker.manifests}} ./
-# Clear the download cache in the same layer so it does not ship in the image
-RUN {{docker.installProduction}} \
-    && {{docker.cleanCache}}
+COPY package.json ./
+COPY --from=deps /app/node_modules ./node_modules
 
 # Copy the compiled output
 COPY --from=builder --chown=appuser:nodejs /app/dist ./dist

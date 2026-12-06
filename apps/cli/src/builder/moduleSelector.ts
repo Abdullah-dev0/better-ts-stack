@@ -1,4 +1,4 @@
-import { ProjectConfig } from "../types";
+import { getAppDuties, ProjectConfig } from "../types";
 
 // Determines which base and feature modules to include based on user configuration
 export function selectModules(config: ProjectConfig) {
@@ -23,7 +23,7 @@ export function selectModules(config: ProjectConfig) {
   // runs in one app (the owner); the other app asks it for sessions
   // (auth-remote), and the web app forwards /api/* to the api (proxy)
   const isFullstack = config.applicationType === "fullstack";
-  const isOwner = config.app?.isOwner ?? true;
+  const { isOwner, hasProxy } = getAppDuties(config);
   if (config.useAuth) {
     if (isFullstack) modules.push(`auth-ui/${framework}`);
     modules.push(`${isOwner ? "auth" : "auth-remote"}/${framework}`);
@@ -42,7 +42,7 @@ export function selectModules(config: ProjectConfig) {
   if (config.payments !== "none" && isFullstack) {
     modules.push(`billing-ui/${config.payments}/${framework}`);
   }
-  if (config.app?.role === "web" && config.apiFramework !== "none") {
+  if (hasProxy) {
     modules.push(`proxy/${framework}`);
   }
   if (config.useRateLimit) modules.push(`rate-limit/${framework}`);

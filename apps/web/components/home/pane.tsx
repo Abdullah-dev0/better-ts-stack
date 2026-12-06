@@ -39,26 +39,3 @@ export function Pane({
     </section>
   );
 }
-
-// A labelled block inside a pane, like the CLI's pink labels
-export function PaneBlock({
-  label,
-  aside,
-  className,
-  children,
-}: {
-  label: string;
-  aside?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("border-border border-b px-5 py-6 sm:px-8", className)}>
-      <div className="mb-4 flex items-baseline justify-between gap-3 text-[11px] tracking-[0.14em] uppercase">
-        <span className="text-tui-pink">{label}</span>
-        {aside && <span className="text-muted-foreground">{aside}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}

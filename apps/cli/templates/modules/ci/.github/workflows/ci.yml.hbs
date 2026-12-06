@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+{{#unless (eq packageManager 'bun')}}
+          # Reuses downloaded packages between runs. The key follows
+          # package.json, as the lockfile may not be committed yet
+          cache: {{packageManager}}
+          cache-dependency-path: "**/package.json"
+{{/unless}}
 {{#if (eq packageManager 'bun')}}
       - uses: oven-sh/setup-bun@v2
 {{/if}}

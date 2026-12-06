@@ -10,7 +10,8 @@
     "format": "turbo run format",
     "format:check": "turbo run format:check",
     "test:templates": "npm run build --workspace better-ts-stack && node scripts/generate-matrix.cjs",
-    "test:all": "node scripts/test-all.cjs"
+    "test:all": "node scripts/test-all.cjs",
+    "deps:update": "node scripts/update-deps.cjs"
   },
   "devDependencies": {
     "husky": "^9.1.7",

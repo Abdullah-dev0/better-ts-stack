@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     // OPENAI_API_KEY is read from .env; the adapter is typed to the OpenAI
     // model names it knows
     adapter: openaiText(
-      (process.env.AI_MODEL ?? "gpt-6.1-sol") as OpenAIChatModel
+      (process.env.AI_MODEL ?? "{{aiModel}}") as OpenAIChatModel
     ),
     ...params,
     abortController,

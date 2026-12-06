@@ -4,6 +4,7 @@ import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { BookOpen } from "lucide-react";
 
 import { Github } from "@/components/icons/github";
+import { GITHUB_URL } from "@/lib/constants";
 
 export function baseOptions(): BaseLayoutProps {
   return {
@@ -33,11 +34,11 @@ export function baseOptions(): BaseLayoutProps {
       },
       {
         text: "GitHub",
-        url: "https://github.com/Abdullah-dev0/better-ts-stack",
+        url: GITHUB_URL,
         icon: <Github />,
         external: true,
       },
     ],
-    githubUrl: "https://github.com/Abdullah-dev0/better-ts-stack",
+    githubUrl: GITHUB_URL,
   };
 }

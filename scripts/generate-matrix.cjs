@@ -5,6 +5,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { build, planBuild } = require("../apps/cli/dist/builder");
+const { FRAMEWORKS } = require("./lib.cjs");
 const { markSamples } = require("./samples.cjs");
 
 const BACKEND_ENTRY_FILES = {
@@ -39,12 +40,65 @@ async function assertPlanMatchesBuild(config, target) {
   );
 }
 
+// The website's stack builder keeps its own copy of the CLI's rules and file
+// lists: it must offer every case unchanged, list exactly the files the CLI
+// wrote, and count the same number of cases
+async function assertBuilderMatches(cases) {
+  const { require: requireTs } = require("tsx/cjs/api");
+  const stack = requireTs("../apps/web/lib/stack.ts", __filename);
+  assert.equal(stack.countMatrixCases(), cases.length, "builder case count");
+  for (const { name, target, config } of cases) {
+    const choices = {
+      framework: config.framework,
+      database: config.database,
+      packageManager: config.packageManager,
+      ai: config.ai,
+      payments: config.payments,
+      monorepo: Boolean(config.monorepo),
+      apiFramework: config.monorepo
+        ? config.apiFramework
+        : stack.DEFAULT_CHOICES.apiFramework,
+      owner: config.owner ?? "web",
+      useAuth: config.useAuth,
+      useDocker: config.useDocker,
+      useRateLimit: config.useRateLimit,
+      useCi: config.useCi,
+      useAgents: config.useAgents,
+      useVscode: config.useVscode,
+    };
+    assert.deepEqual(
+      stack.normalizeChoices(choices),
+      choices,
+      `${name}: builder choices`,
+    );
+    const entries = await fs.readdir(target, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    const written = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        path
+          .relative(target, path.join(entry.parentPath, entry.name))
+          .replaceAll(path.sep, "/"),
+      );
+    assert.deepEqual(
+      stack
+        .listProjectFiles(choices)
+        .map((file) => file.path)
+        .sort(),
+      written.sort(),
+      `${name}: builder files`,
+    );
+  }
+}
+
 async function main() {
   const root = process.argv[2]
     ? path.resolve(process.argv[2])
     : await fs.mkdtemp(path.join(os.tmpdir(), "better-ts-stack-"));
   const cases = [];
-  for (const framework of ["express", "nestjs", "nextjs", "tanstack"]) {
+  for (const framework of FRAMEWORKS) {
     for (const database of ["none", "prisma", "drizzle", "mongoose"]) {
       for (const useAuth of [false, true]) {
         if (
@@ -226,6 +280,7 @@ async function main() {
   }
   cases.push(...(await generateMonorepos(root)));
   await checkCliDefaults(root);
+  await assertBuilderMatches(cases);
   markSamples(cases);
   const report = { root, cases };
   await fs.writeFile(
@@ -244,10 +299,7 @@ async function checkCliDefaults(root) {
   const dir = path.join(root, "cli-defaults");
   await fs.mkdir(dir, { recursive: true });
   const runs = [
-    ...["express", "nestjs", "nextjs", "tanstack"].map((framework) => [
-      framework,
-      ["--framework", framework],
-    ]),
+    ...FRAMEWORKS.map((framework) => [framework, ["--framework", framework]]),
     ["monorepo", ["--monorepo"]],
     // Auth without a database: in memory on its own, in the api in a monorepo
     ["express-auth", ["--framework", "express", "--auth"]],

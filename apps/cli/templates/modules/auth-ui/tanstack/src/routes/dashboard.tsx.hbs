@@ -14,11 +14,11 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import { getSession } from "~/lib/auth-functions";
+import { sessionQuery } from "~/lib/auth-functions";
 
 export const Route = createFileRoute("/dashboard")({
-  beforeLoad: async () => {
-    const session = await getSession();
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
 
     if (!session) {
       throw redirect({ to: "/sign-in" });

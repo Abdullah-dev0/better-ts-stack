@@ -20,7 +20,7 @@ These scripts call `docker build` and `docker compose`.
 
 Every image uses Node.js 24 Alpine, a separate build stage, and a non-root user at runtime. What runs in the container depends on the framework:
 
-- **Express** runs `dist/index.js`.
+- **Express** runs `dist/index.js`, and **NestJS** runs `dist/main.js`. The production dependencies are installed in a stage of their own and copied in, so the package manager does not ship in the image.
 - **Next.js** runs the standalone `server.js` output.
 - **TanStack Start** runs the Nitro server in `.output/server/index.mjs`. Nitro bundles the dependencies it needs into `.output/`, so the image has no `node_modules`.
 
@@ -36,7 +36,7 @@ The image installs dependencies with the package manager you picked:
 | pnpm            | `npm install -g pnpm@11`                  | `pnpm install --frozen-lockfile` |
 | bun             | the `bun` binary from `oven/bun:1-alpine` | `bun install --frozen-lockfile`  |
 
-Without a lockfile the image runs a plain install, so commit your lockfile to get the same versions in every build. The app itself always runs on Node.js.
+Without a lockfile the image runs a plain install, so commit your lockfile to get the same versions in every build. The app itself always runs on Node.js, and pnpm and bun stay in the build stages.
 
 ### Health check
 

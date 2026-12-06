@@ -9,6 +9,7 @@ import {
   collectStackChoices,
   confirmBuild,
   detectPackageManager,
+  mustApiOwn,
 } from "./prompts";
 import {
   buildError,
@@ -69,8 +70,10 @@ async function main(): Promise<void> {
           // app keeps auth in memory without a database
           owner:
             args.choices.monorepo &&
-            args.choices.useAuth &&
-            (args.choices.database ?? "none") === "none"
+            mustApiOwn(
+              args.choices.useAuth ?? false,
+              args.choices.database ?? "none"
+            )
               ? "api"
               : "web",
           ...args.choices,

@@ -356,7 +356,7 @@ $ Add GitHub Actions CI?
     Yes   › No
 ```
 
-If yes, the project gets `.github/workflows/ci.yml`. On every push to `main` and every pull request it installs dependencies with your package manager, then runs `build`, `type:check`, and `lint` on Node.js 24. The build step sets placeholders for the variables a build needs, such as `DATABASE_URL`, so the workflow needs no secrets and never connects to a database. Commit your lockfile to get the same versions in CI.
+If yes, the project gets `.github/workflows/ci.yml`. On every push to `main` and every pull request it installs dependencies with your package manager, then runs `build`, `type:check`, and `lint` on Node.js 24. The build step sets placeholders for the variables a build needs, such as `DATABASE_URL`, so the workflow needs no secrets and never connects to a database. With npm and pnpm, the workflow keeps downloaded packages between runs, keyed on your `package.json` files. Commit your lockfile to get the same versions in CI.
 
 </Step>
 

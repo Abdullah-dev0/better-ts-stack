@@ -1,0 +1,65 @@
+name: Update dependencies
+
+# Once a week, moves the versions the templates write into generated projects
+# to the newest release in the same major (scripts/update-deps.cjs) and opens a
+# pull request, or updates the open one. Newer majors are listed in it, for a
+# manual upgrade. Needs "Allow GitHub Actions to create and approve pull
+# requests" on in Settings > Actions > General.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  # A pull request opened with GITHUB_TOKEN starts no workflows, so CI is
+  # started by hand on its branch below
+  actions: write
+
+concurrency:
+  group: update-deps
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update template dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The script needs only node and the npm registry, no install
+      - name: Update versions
+        run: |
+          {
+            echo "Moves the dependency versions in the templates to the newest release in the same major, from \`npm run deps:update\`."
+            echo
+            echo '```'
+            node scripts/update-deps.cjs
+            echo '```'
+            echo
+            echo "Before merging: green CI, and a short manual check of any package with a pinned version (no \`^\`)."
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the pull request
+        id: pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: deps/update
+          delete-branch: true
+          commit-message: "chore: update template dependencies"
+          title: "chore: update template dependencies"
+          body-path: ${{ runner.temp }}/body.md
+          add-paths: |
+            apps/cli/templates/**/config.json
+            apps/cli/src/builder/monorepoApps.ts
+
+      - name: Run CI on the pull request
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref deps/update

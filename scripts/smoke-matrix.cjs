@@ -3,7 +3,6 @@
 // without a database are covered, since the others need a running server.
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
 const {
   PORT,
   backendChecks,
@@ -11,28 +10,17 @@ const {
   aiChecks,
   waitForServer,
 } = require("./http-checks.cjs");
+const { readFramework, reportCase, spawnTree } = require("./lib.cjs");
 const { inScope } = require("./samples.cjs");
 const matrix = JSON.parse(fs.readFileSync(process.argv[2]));
-const framework = process.argv[3];
-if (!["express", "nestjs", "nextjs", "tanstack"].includes(framework))
-  throw new Error("Choose express, nestjs, nextjs, or tanstack");
+const framework = readFramework(process.argv[3]);
 const filter = process.argv[4];
 
 function startServer(cwd, log) {
   const fd = fs.openSync(log, "a");
-  // One command string: Node.js deprecates arguments passed with shell
-  const child = spawn("npm run start", {
-    cwd,
-    stdio: ["ignore", fd, fd],
-    shell: true,
-    detached: process.platform !== "win32",
-    env: { ...process.env, PORT: String(PORT), NEXT_TELEMETRY_DISABLED: "1" },
-  });
+  const { stop } = spawnTree("npm run start", cwd, fd, { PORT: String(PORT) });
   return () => {
-    // npm starts the server as a grandchild, so stop the whole process tree
-    if (process.platform === "win32")
-      spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
-    else process.kill(-child.pid, "SIGKILL");
+    stop();
     fs.closeSync(fd);
   };
 }
@@ -64,11 +52,7 @@ async function main() {
     } finally {
       stop();
     }
-    const failed = checks.filter(([, expected, actual]) => expected !== actual);
-    results.push({ name: c.name, log, checks, failed: failed.length });
-    console.log(c.name, failed.length ? "FAIL" : "ok");
-    for (const [label, expected, actual] of failed)
-      console.log(`  ${label}: expected ${expected}, got ${actual}`);
+    reportCase(results, c.name, log, checks);
   }
 
   fs.writeFileSync(

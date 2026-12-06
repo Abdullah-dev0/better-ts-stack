@@ -3,6 +3,23 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.5.1
+
+Updates the dependencies of generated projects, makes Docker images smaller, and caches the session in TanStack Start. Projects you already generated are not changed.
+
+### Changed in generated projects
+
+- **Dependencies** move to their newest release in the same major version, among them Next.js 16.5, Tailwind CSS 4.3.5, TanStack Router and Start, the Vercel AI SDK 7.1, TanStack AI 1.11, Better Auth 1.7.29, and Turborepo 2.11.14 in monorepos. The pinned payment packages move too: `@polar-sh/sdk` 1.5.0, `@polar-sh/better-auth` 2.2.0, and `@better-auth/stripe` 1.7.29.
+- **Docker** images for Express and NestJS install their production dependencies in a stage of their own, so pnpm, bun, and their download cache no longer ship in the image.
+- **TanStack Start** route guards read the session from TanStack Query for 30 seconds instead of asking the server on every page change and link hover. Signing in, up, or out clears it.
+- **GitHub Actions CI** caches npm and pnpm downloads between runs.
+- In a monorepo, the next steps now also tell you what to set for auth in the owner app's `.env`.
+
+### For contributors
+
+- `npm run deps:update` moves template versions to the newest release in the same major and lists newer majors (`-- --check` only lists). A weekly workflow runs it and opens a pull request.
+- Template text that several modules shared word for word now lives once in `templates/partials/`.
+
 ## 2.5.0
 
 Gives the Next.js and TanStack Start apps a header, a dark theme, and a billing card, and fixes bugs found in a review. Projects you already generated are not changed.

@@ -23,12 +23,7 @@ import { ROUTE_TREE_FILE } from "./routeTree";
 import { buildTemplateContext } from "./templateContext";
 
 // Files the builder writes itself instead of copying them from a module
-const GENERATED_FILES = [
-  "package.json",
-  ".env",
-  ".env.example",
-  "README.md",
-];
+const GENERATED_FILES = ["package.json", ".env", ".env.example", "README.md"];
 
 interface BuildInputs {
   modules: Module[];

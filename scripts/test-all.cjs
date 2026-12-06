@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const FRAMEWORKS = ["express", "nestjs", "nextjs", "tanstack"];
+const { FRAMEWORKS } = require("./lib.cjs");
 const skipDocker = process.env.SKIP_DOCKER === "1";
 if (process.argv.includes("--full")) process.env.FULL_MATRIX = "1";
 

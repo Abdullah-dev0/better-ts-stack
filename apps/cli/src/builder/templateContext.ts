@@ -2,6 +2,7 @@
 import {
   DEFAULT_PORT,
   DockerCommands,
+  getAppDuties,
   PackageManager,
   ProjectConfig,
   TemplateContext,
@@ -16,7 +17,6 @@ const DOCKER_COMMANDS: Record<PackageManager, DockerCommands> = {
     install: "if [ -f package-lock.json ]; then npm ci; else npm install; fi",
     installProduction:
       "if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi",
-    cleanCache: "npm cache clean --force",
     run: "npm run",
   },
   pnpm: {
@@ -26,7 +26,6 @@ const DOCKER_COMMANDS: Record<PackageManager, DockerCommands> = {
       "if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi",
     installProduction:
       "if [ -f pnpm-lock.yaml ]; then pnpm install --prod --frozen-lockfile; else pnpm install --prod; fi",
-    cleanCache: "pnpm store prune",
     run: "pnpm run",
   },
   bun: {
@@ -37,9 +36,16 @@ const DOCKER_COMMANDS: Record<PackageManager, DockerCommands> = {
       "if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi",
     installProduction:
       "if [ -f bun.lock ]; then bun install --production --frozen-lockfile; else bun install --production; fi",
-    cleanCache: "rm -rf /root/.bun/install/cache",
     run: "bun run",
   },
+};
+
+// The model each SDK uses until AI_MODEL is set: a Vercel AI Gateway id, or
+// an OpenAI model name for TanStack AI's OpenAI adapter
+const AI_MODELS: Record<ProjectConfig["ai"], string> = {
+  none: "",
+  vercel: "anthropic/claude-sonnet-5.5",
+  tanstack: "gpt-6.1-sol",
 };
 
 // Placeholders for the CI build, the same ones the Dockerfile uses: a build
@@ -61,7 +67,7 @@ export function getCiBuildEnv(
   if (
     config.framework === "nextjs" &&
     config.useAuth &&
-    config.app?.isOwner !== false
+    getAppDuties(config).isOwner
   ) {
     env.push({
       name: "BETTER_AUTH_SECRET",
@@ -72,6 +78,7 @@ export function getCiBuildEnv(
 }
 
 export function buildTemplateContext(config: ProjectConfig): TemplateContext {
+  const duties = getAppDuties(config);
   return {
     projectName: config.projectName,
     packageManager: config.packageManager,
@@ -81,20 +88,17 @@ export function buildTemplateContext(config: ProjectConfig): TemplateContext {
     useDocker: config.useDocker,
     // A monorepo api asks the web app for sessions instead of running Better
     // Auth; the web app keeps its auth pages either way
-    useAuth:
-      config.useAuth && !(config.app?.role === "api" && !config.app.isOwner),
+    useAuth: config.useAuth && !(duties.isApi && !duties.isOwner),
     ai: config.ai,
     useAi: config.ai !== "none",
+    aiModel: AI_MODELS[config.ai],
     payments: config.payments,
     useRateLimit: config.useRateLimit,
     useCi: config.useCi,
-    useProxy: config.app?.role === "web" && config.apiFramework !== "none",
-    useRemoteAuth: config.useAuth && config.app?.isOwner === false,
-    hasSessionClient:
-      config.useAuth &&
-      config.app?.isOwner === true &&
-      config.apiFramework !== "none",
-    isMonorepoApi: config.app?.role === "api",
+    useProxy: duties.hasProxy,
+    useRemoteAuth: config.useAuth && !duties.isOwner,
+    hasSessionClient: duties.servesSessions,
+    isMonorepoApi: duties.isApi,
     docker: DOCKER_COMMANDS[config.packageManager],
     ciBuildEnv: getCiBuildEnv(config),
     helpers: {

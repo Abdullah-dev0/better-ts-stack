@@ -4,9 +4,9 @@
   "description": "MongoDB database integration for NestJS using Mongoose ODM",
   "type": "database",
   "dependencies": {
-    "@nestjs/mongoose": "^12.0.0",
-    "mongoose": "^9.11.4",
-    "mongodb": "^7.8.0"
+    "@nestjs/mongoose": "^12.0.2",
+    "mongoose": "^9.13.2",
+    "mongodb": "^7.10.0"
   },
   "devDependencies": {},
   "scripts": {},

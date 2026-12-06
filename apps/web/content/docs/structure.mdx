@@ -510,7 +510,7 @@ The root `package.json` lists the workspaces (pnpm uses `pnpm-workspace.yaml` in
 | `src/router.tsx`                                 | `createRouter()` + QueryClient + SSR query integration          |
 | `src/lib/auth.ts`                                | Better Auth server configuration                                |
 | `src/lib/auth-client.ts`                         | `createAuthClient()` for client components                      |
-| `src/lib/auth-functions.ts`                      | `getSession()` server function                                  |
+| `src/lib/auth-functions.ts`                      | `getSession()` server function and its `sessionQuery`           |
 | `src/routes/api/chat.ts`                         | `POST /api/chat`, the streaming AI chat route, with `--ai`      |
 | `src/routes/chat.tsx`, `src/components/chat.tsx` | The chat page: streamed replies, a thinking indicator, and Stop |
 | `src/lib/auth-schema.ts`                         | Shared auth form validation and error parsing                   |

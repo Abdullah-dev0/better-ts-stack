@@ -5,7 +5,7 @@
   "type": "feature",
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.30",
     "react-hook-form": "^7.93.0",
     "zod": "^4.6.7"
   },

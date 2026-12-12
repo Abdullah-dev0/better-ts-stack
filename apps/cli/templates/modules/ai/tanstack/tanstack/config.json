@@ -12,5 +12,8 @@
   "envVars": {
     "OPENAI_API_KEY": "",
     "AI_MODEL": "{{aiModel}}"
+  },
+  "overrides": {
+    "@tanstack/openai-base": "1.2.1"
   }
 }

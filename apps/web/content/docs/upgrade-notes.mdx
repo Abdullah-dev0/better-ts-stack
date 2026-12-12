@@ -3,6 +3,27 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.5.2
+
+Makes monorepos work when you open the root folder in VS Code or a coding agent, fixes a setup step that failed in Windows PowerShell, and updates the dependencies of generated projects. Projects you already generated are not changed.
+
+### New
+
+- **Monorepo `AGENTS.md` and `CLAUDE.md` at the root**, for agents opened there. They list the two apps and their ports, which app owns users and data, the root commands, and how to add a dependency to one app or run one of its scripts. Each app keeps its own. Pass `--no-agents` to leave them out.
+
+### Fixed
+
+- **`--monorepo --vscode`** wrote settings only to `apps/web/.vscode` and `apps/api/.vscode`, which VS Code ignores when you open the root. The root now gets a `.vscode` that combines both apps' settings and recommended extensions. ESLint uses each app's config, Prettier formats only the app that has a Prettier config, and the root `package.json` gets `typescript` so VS Code finds it with every package manager.
+- The monorepo database setup steps ran `cd apps/web && ... && cd ../..`, which Windows PowerShell 5.1 cannot run. Each step is now one command run at the root, such as `npm run prisma:migrate -w apps/web`, `pnpm --dir apps/web run prisma:migrate`, or `bun run --cwd apps/web prisma:migrate`.
+
+### Changed in generated projects
+
+- **Dependencies** move to their newest release in the same major version, among them Next.js 16.5.1, Better Auth 1.7.30, the Vercel AI SDK 7.1.5, TanStack AI 1.13, Mongoose 9.13.4, Vite 8.4.2, and ESLint 10.17. The pinned payment packages move too: `stripe` 23.3.0 and `@better-auth/stripe` 1.7.30.
+
+### For contributors
+
+- Every other monorepo case in the template matrix now has `--vscode`, and `check-monorepo.cjs` checks that TypeScript is installed at the root for it.
+
 ## 2.5.1
 
 Updates the dependencies of generated projects, makes Docker images smaller, and caches the session in TanStack Start. Projects you already generated are not changed.

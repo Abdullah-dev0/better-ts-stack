@@ -132,6 +132,10 @@ async function planMonorepo(
   };
   if (config.packageManager === "pnpm") plan.files.push("pnpm-workspace.yaml");
   if (config.useCi) plan.files.push(".github/workflows/ci.yml");
+  if (config.useVscode) {
+    plan.files.push(".vscode/settings.json", ".vscode/extensions.json");
+  }
+  if (config.useAgents) plan.files.push("AGENTS.md", "CLAUDE.md");
 
   for (const app of getMonorepoApps(config)) {
     const appPlan = await planBuild(app.config, path.join(targetDir, app.dir));

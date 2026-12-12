@@ -368,6 +368,15 @@ function listMonorepoFiles(choices: StackChoices): Map<string, FileSource> {
   if (choices.packageManager === "pnpm")
     files.set("pnpm-workspace.yaml", "monorepo");
   if (choices.useCi) files.set(".github/workflows/ci.yml", "ci");
+  // VS Code and agents opened at the root read these, next to each app's own
+  if (choices.useVscode) {
+    files.set(".vscode/settings.json", "vscode");
+    files.set(".vscode/extensions.json", "vscode");
+  }
+  if (choices.useAgents) {
+    files.set("AGENTS.md", "agents");
+    files.set("CLAUDE.md", "agents");
+  }
   for (const [dir, app] of apps)
     for (const [file, source] of listAppFiles(app))
       if (!ROOT_ONLY_FILES.includes(file))

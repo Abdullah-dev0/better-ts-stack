@@ -47,16 +47,164 @@ function getPackageManagerVersion(packageManager: PackageManager): string {
 }
 
 // Workspace overrides only take effect in the root package.json (npm, bun)
-// or pnpm-workspace.yaml (pnpm), so the apps' overrides are collected here
-async function collectOverrides(
+// or pnpm-workspace.yaml (pnpm), so the apps' overrides are collected here,
+// with the TypeScript version the web app uses
+async function collectAppDependencies(
   apps: MonorepoApp[]
-): Promise<MergedConfig["overrides"]> {
+): Promise<{ overrides: MergedConfig["overrides"]; typescript: string }> {
   const overrides: MergedConfig["overrides"] = {};
+  let typescript = "";
   for (const app of apps) {
     const { mergedConfig } = await loadBuildInputs(app.config);
     Object.assign(overrides, mergedConfig.overrides);
+    typescript ||= mergedConfig.devDependencies.typescript ?? "";
   }
-  return overrides;
+  return { overrides, typescript };
+}
+
+// Runs a script of one app from the root. No cd and &&, which Windows
+// PowerShell 5.1 cannot run
+export function runInApp(
+  packageManager: PackageManager,
+  appDir: string,
+  script: string
+): string {
+  const commands: Record<PackageManager, string> = {
+    npm: `npm run ${script} -w ${appDir}`,
+    pnpm: `pnpm --dir ${appDir} run ${script}`,
+    bun: `bun run --cwd ${appDir} ${script}`,
+  };
+  return commands[packageManager];
+}
+
+type JsonObject = Record<string, unknown>;
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// VS Code reads .vscode only in the folder it opens, which is the root. The
+// apps' settings and recommendations are merged into one .vscode there; each
+// app keeps its own for when it is opened alone
+async function generateRootVscode(
+  targetDir: string,
+  config: ProjectConfig,
+  apps: MonorepoApp[]
+): Promise<void> {
+  const settings: JsonObject = {};
+  const recommendations = new Set<string>();
+  for (const app of apps) {
+    const dir = path.join(targetDir, app.dir, ".vscode");
+    const appSettings = (await fs.readJson(
+      path.join(dir, "settings.json")
+    )) as JsonObject;
+    for (const [key, value] of Object.entries(appSettings)) {
+      const current = settings[key];
+      settings[key] =
+        isJsonObject(current) && isJsonObject(value)
+          ? { ...current, ...value }
+          : value;
+    }
+    const { recommendations: appRecommendations } = (await fs.readJson(
+      path.join(dir, "extensions.json")
+    )) as { recommendations: string[] };
+    for (const id of appRecommendations) recommendations.add(id);
+  }
+
+  // ESLint finds each app's own config
+  settings["eslint.workingDirectories"] = [{ mode: "auto" }];
+  // Prettier formats only the apps that have a Prettier config (the api), not
+  // the web app with Prettier's defaults
+  if (settings["editor.defaultFormatter"] === "esbenp.prettier-vscode") {
+    settings["prettier.requireConfig"] = true;
+  }
+  // The workflow runs at the root
+  if (config.useCi) recommendations.add("github.vscode-github-actions");
+  // ESLint stays last, as in each app's list
+  recommendations.delete(ESLINT_EXTENSION);
+  recommendations.add(ESLINT_EXTENSION);
+
+  const vscodeDir = path.join(targetDir, ".vscode");
+  await fs.ensureDir(vscodeDir);
+  await fs.writeFile(
+    path.join(vscodeDir, "settings.json"),
+    JSON.stringify(settings, null, 2) + "\n"
+  );
+  await fs.writeFile(
+    path.join(vscodeDir, "extensions.json"),
+    JSON.stringify({ recommendations: [...recommendations] }, null, 2) + "\n"
+  );
+}
+
+const ESLINT_EXTENSION = "dbaeumer.vscode-eslint";
+
+// Commands that add a dependency to one app, with <package> to fill in
+const ADD_COMMANDS: Record<PackageManager, (appDir: string) => string> = {
+  npm: (appDir) => `npm install <package> -w ${appDir}`,
+  pnpm: (appDir) => `pnpm --dir ${appDir} add <package>`,
+  bun: (appDir) => `bun add --cwd ${appDir} <package>`,
+};
+
+// An AGENTS.md for agents opened at the root: the commands Turborepo runs,
+// which app owns what, and where each app's own AGENTS.md is. Claude Code and
+// Codex also read it when they start inside an app
+async function generateRootAgents(
+  targetDir: string,
+  config: ProjectConfig,
+  apps: MonorepoApp[]
+): Promise<void> {
+  const { packageManager: pm } = config;
+  const hasApi = config.apiFramework !== "none";
+  const owner = getOwnerDir(config);
+  const owned = getOwnedParts(config);
+  const lines = [
+    "# AGENTS.md",
+    "",
+    `Instructions for AI coding agents working in ${config.projectName}, a Turborepo monorepo. Read this before making changes.`,
+    "",
+    "## Apps",
+    "",
+    ...apps.map(
+      (app) =>
+        `- \`${app.dir}\`: ${FRAMEWORK_NAMES[app.config.framework]} on port ${app.dir === "apps/web" ? WEB_PORT : API_PORT}`
+    ),
+    "",
+    "Each app also has its own AGENTS.md with its stack, layout, and conventions: read it before you change that app.",
+    ...(hasApi
+      ? [
+          "",
+          `Browsers only talk to \`apps/web\`. It forwards every \`/api/*\` request it does not answer itself to \`apps/api\` (\`API_URL\` in \`apps/web/.env\`).`,
+        ]
+      : []),
+    ...(hasApi && owned.length > 0
+      ? [
+          "",
+          `\`${owner}\` owns users and data: ${owned.join(", ")}. Change them there.${config.useAuth ? " The other app asks it for the session of each request." : ""}`,
+        ]
+      : []),
+    "",
+    "## Commands",
+    "",
+    "Run them at the root; Turborepo runs them in every app.",
+    "",
+    `- Install: \`${pm} install\`. There is one lockfile, at the root. Package manager: ${pm}. Do not use another one or add its lockfile`,
+    `- Add a dependency to one app: \`${ADD_COMMANDS[pm]("apps/web")}\``,
+    `- Run a script of one app: \`${runInApp(pm, "apps/web", "<script>")}\``,
+    `- Dev servers: \`${pm} run dev\``,
+    `- Build: \`${pm} run build\``,
+    `- Type-check: \`${pm} run type:check\``,
+    `- Lint: \`${pm} run lint\``,
+    "",
+    "## Before you finish",
+    "",
+    "Run type-check and lint at the root, and fix every error they report. Run the build too when you changed config, dependencies, or anything the build reads. Do not report a task as done while any of them fails.",
+    "",
+  ];
+  await fs.writeFile(path.join(targetDir, "AGENTS.md"), lines.join("\n"));
+  await fs.copy(
+    path.join((await getModule("agents")).path, "CLAUDE.md"),
+    path.join(targetDir, "CLAUDE.md")
+  );
 }
 
 const TURBO_JSON = {
@@ -90,7 +238,7 @@ export async function generateMonorepoFiles(
   apps: MonorepoApp[]
 ): Promise<void> {
   try {
-    const overrides = await collectOverrides(apps);
+    const { overrides, typescript } = await collectAppDependencies(apps);
     const { packageManager } = config;
     const tasks = ["dev", "build", "start", "lint", "type:check"];
     const packageJson = {
@@ -104,7 +252,12 @@ export async function generateMonorepoFiles(
       scripts: Object.fromEntries(
         tasks.map((task) => [task, `turbo run ${task}`])
       ),
-      devDependencies: { turbo: TURBO_VERSION },
+      devDependencies: {
+        turbo: TURBO_VERSION,
+        // VS Code at the root uses the workspace TypeScript from the root
+        // node_modules, where pnpm and bun do not hoist the apps' copies
+        ...(config.useVscode && typescript && { typescript }),
+      },
       ...(packageManager !== "pnpm" &&
         Object.keys(overrides).length > 0 && { overrides }),
     };
@@ -132,6 +285,9 @@ export async function generateMonorepoFiles(
       await copyModuleFiles((await getModule("ci")).path, targetDir);
       await processTemplateFiles(path.join(targetDir, ".github"), context);
     }
+
+    if (config.useVscode) await generateRootVscode(targetDir, config, apps);
+    if (config.useAgents) await generateRootAgents(targetDir, config, apps);
   } catch (error) {
     throw buildError(
       error,
@@ -155,17 +311,22 @@ function getOwnerDir(config: ProjectConfig): string {
     : "apps/api";
 }
 
+// What the owner app runs, for the README and AGENTS.md
+function getOwnedParts(config: ProjectConfig): string[] {
+  return [
+    config.useAuth && "Better Auth",
+    config.database !== "none" && "the database",
+    config.ai !== "none" && "the AI chat route",
+    config.payments !== "none" && "the payments webhook",
+  ].filter((part): part is string => Boolean(part));
+}
+
 export async function generateMonorepoReadme(
   targetDir: string,
   config: ProjectConfig
 ): Promise<void> {
   const hasApi = config.apiFramework !== "none";
-  const owned = [
-    config.useAuth && "Better Auth",
-    config.database !== "none" && "the database",
-    config.ai !== "none" && "the AI chat route",
-    config.payments !== "none" && "the payments webhook",
-  ].filter(Boolean);
+  const owned = getOwnedParts(config);
   const lines = [
     `# ${config.projectName}`,
     "",
@@ -208,7 +369,7 @@ export async function generateMonorepoReadme(
   await fs.writeFile(path.join(targetDir, "README.md"), lines.join("\n"));
 }
 
-// The steps after creation; commands for one app run inside its folder
+// The steps after creation, all run at the root
 export function generateMonorepoNextSteps(
   config: ProjectConfig,
   relativeDir: string,
@@ -228,14 +389,13 @@ export function generateMonorepoNextSteps(
   if (ownerApp) steps.push(...getEnvSteps(ownerApp.config, `${owner}/.env`));
   if (!depsInstalled) steps.push(`${pm} install`);
 
-  if (config.database === "prisma") {
-    steps.push(
-      `cd ${owner} && ${pm} run prisma:generate && ${pm} run prisma:migrate && cd ../..`
-    );
-  } else if (config.database === "drizzle") {
-    steps.push(
-      `cd ${owner} && ${pm} run db:generate && ${pm} run db:migrate && cd ../..`
-    );
+  const databaseScripts: Partial<Record<ProjectConfig["database"], string[]>> =
+    {
+      prisma: ["prisma:generate", "prisma:migrate"],
+      drizzle: ["db:generate", "db:migrate"],
+    };
+  for (const script of databaseScripts[config.database] ?? []) {
+    steps.push(runInApp(pm, owner, script));
   }
 
   if (ownerApp) steps.push(...getMongoAuthSteps(ownerApp.config));

@@ -183,6 +183,16 @@ async function main() {
       checks.push([command, 0, status]);
       if (status !== 0) break;
     }
+    // The root .vscode points VS Code at the TypeScript in the root node_modules
+    if (c.config.useVscode) {
+      checks.push([
+        "root TypeScript for VS Code",
+        true,
+        fs.existsSync(
+          path.join(c.target, "node_modules/typescript/lib/tsserver.js"),
+        ),
+      ]);
+    }
 
     if (checks.every(([, expected, actual]) => expected === actual)) {
       const hasApi = c.config.apiFramework !== "none";

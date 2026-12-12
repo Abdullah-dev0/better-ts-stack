@@ -25,6 +25,7 @@ const MONOREPO = [
   "packageManager",
   "ai",
   "payments",
+  "useVscode",
 ];
 
 // Keys a case covers: each option value, or each pair of option values

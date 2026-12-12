@@ -397,8 +397,10 @@ async function generateMonorepos(root) {
         const ai = ["vercel", "tanstack", "none"][
           (index + Math.floor(index / 3)) % 3
         ];
+        // Every other case has the root .vscode
+        const useVscode = index % 2 === 0;
         index++;
-        const name = `mono-${framework}-${apiFramework}-${layout.layout}-ai-${ai}-${packageManager}`;
+        const name = `mono-${framework}-${apiFramework}-${layout.layout}-ai-${ai}-${packageManager}${useVscode ? "-vscode" : ""}`;
         const target = path.join(root, name);
         const config = {
           projectName: name,
@@ -415,7 +417,7 @@ async function generateMonorepos(root) {
           useDocker: false,
           useCi: true,
           useAgents: true,
-          useVscode: false,
+          useVscode,
           packageManager,
           initGit: false,
           installDeps: false,
@@ -437,6 +439,61 @@ async function generateMonorepos(root) {
         );
         assert.equal(manifest.scripts.build, "turbo run build", name);
         assert(manifest.packageManager.startsWith(`${packageManager}@`), name);
+        // VS Code opens the root: one .vscode there, with the workspace
+        // TypeScript it points to installed at the root
+        const rootFiles = await fs.readdir(target);
+        assert.equal(
+          rootFiles.includes(".vscode"),
+          useVscode,
+          `${name}: .vscode`,
+        );
+        assert.equal(
+          Boolean(manifest.devDependencies.typescript),
+          useVscode,
+          `${name}: root typescript`,
+        );
+        if (useVscode) {
+          const settings = JSON.parse(
+            await fs.readFile(path.join(target, ".vscode/settings.json")),
+          );
+          assert.equal(
+            settings["typescript.tsdk"],
+            "node_modules/typescript/lib",
+            name,
+          );
+          assert.deepEqual(
+            settings["eslint.workingDirectories"],
+            [{ mode: "auto" }],
+            name,
+          );
+          const { recommendations } = JSON.parse(
+            await fs.readFile(path.join(target, ".vscode/extensions.json")),
+          );
+          assert(recommendations.includes("bradlc.vscode-tailwindcss"), name);
+          assert.equal(new Set(recommendations).size, recommendations.length);
+        }
+        // Agents opened at the root get the root commands, not an app's
+        const agents = await fs.readFile(
+          path.join(target, "AGENTS.md"),
+          "utf8",
+        );
+        assert.match(
+          agents,
+          new RegExp(`\`${packageManager} run type:check\``),
+        );
+        assert.doesNotMatch(agents, /\n\n\n|\bcd /, `${name}: AGENTS.md`);
+        assert.equal(
+          await fs.readFile(path.join(target, "CLAUDE.md"), "utf8"),
+          "@AGENTS.md\n",
+          name,
+        );
+        // Setup steps run at the root in every shell, Windows PowerShell 5.1
+        // included, which cannot run &&
+        const readme = await fs.readFile(
+          path.join(target, "README.md"),
+          "utf8",
+        );
+        assert.doesNotMatch(readme, /&&|\bcd /, `${name}: README steps`);
         const apps = layout.api ? ["apps/web", "apps/api"] : ["apps/web"];
         assert.deepEqual(
           (await fs.readdir(path.join(target, "apps"))).sort(),

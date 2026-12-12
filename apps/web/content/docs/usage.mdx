@@ -367,6 +367,8 @@ Every project gets an `AGENTS.md` without a prompt. Pass `--no-agents` to leave 
 
 `AGENTS.md` is the instructions file that coding agents such as Codex, Cursor, Copilot, and Gemini CLI read, and a `CLAUDE.md` imports it for Claude Code. It is written for the stack you chose: the install, dev, build, type-check, and lint commands for your package manager, the database workflow, where the code lives, and rules for the project, such as validating input, keeping secrets on the server, and running type-check and lint before a task is done. It also links the official docs for each library so an agent checks them instead of guessing. Edit it as the project grows.
 
+A monorepo also gets an `AGENTS.md` and a `CLAUDE.md` at the root, for agents opened there: the root commands, the two apps, which one owns users and data, and how to add a dependency to one app or run one of its scripts. Each app keeps its own.
+
 </Step>
 
 <Step>
@@ -378,6 +380,8 @@ $ Add VS Code settings?
 ```
 
 If yes, the project gets `.vscode/settings.json`, which fixes ESLint problems on save, formats with Prettier on save in Express and NestJS, and uses the project's TypeScript version. TanStack Start projects also mark the generated `src/routeTree.gen.ts` as read-only. `.vscode/extensions.json` recommends the extensions for your stack, such as ESLint, Prettier or Tailwind CSS, Prisma, MongoDB, Container Tools, and GitHub Actions, and VS Code offers to install them when you open the folder. Other editors ignore both files.
+
+VS Code reads `.vscode` only in the folder you open, so a monorepo also gets one at the root that combines both apps' settings and extensions. ESLint uses each app's own config, Prettier formats only the files of an app that has a Prettier config, and the root `package.json` gets `typescript` so VS Code finds it in the root `node_modules`.
 
 </Step>
 

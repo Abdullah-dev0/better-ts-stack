@@ -441,6 +441,8 @@ A TanStack Start project is a **single Vite-based application** at the project r
         <File name="package.json" />
       </Folder>
     </Folder>
+    <File name="AGENTS.md" />
+    <File name="CLAUDE.md" />
     <File name="package.json" />
     <File name="turbo.json" />
     <File name="README.md" />
@@ -448,7 +450,7 @@ A TanStack Start project is a **single Vite-based application** at the project r
   </Folder>
 </Files>
 
-The root `package.json` lists the workspaces (pnpm uses `pnpm-workspace.yaml` instead) and runs `dev`, `build`, `start`, `lint`, and `type:check` in every app through Turborepo. `apps/api` is left out with `--api none`. See [Monorepo](/docs/modules/monorepo).
+The root `package.json` lists the workspaces (pnpm uses `pnpm-workspace.yaml` instead) and runs `dev`, `build`, `start`, `lint`, and `type:check` in every app through Turborepo. The root `AGENTS.md` and `CLAUDE.md` are for agents opened there, and `--vscode` adds a root `.vscode/` that combines both apps' settings. `apps/api` is left out with `--api none`. See [Monorepo](/docs/modules/monorepo).
 
 ## Key file descriptions
 

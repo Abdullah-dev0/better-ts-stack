@@ -1,4 +1,4 @@
-/** Install, build, type-check, and lint each monorepo of a matrix, then start both apps and check them through the web app. */
+/** Install, build, type-check, and lint each monorepo of a matrix, then start both apps and check them through the web app, and again in Docker when it has Docker. */
 // Usage: node scripts/check-monorepo.cjs <matrix.json> [case-name]
 const fs = require("node:fs");
 const path = require("node:path");
@@ -27,8 +27,8 @@ if (process.platform === "win32" && matrix.root.length > 90) {
 const filter = process.argv[3];
 
 // Resolves with the exit code, or null when the command ran past 15 minutes
-function run(command, cwd, fd) {
-  const { child, stop } = spawnTree(command, cwd, fd);
+function run(command, cwd, fd, env) {
+  const { child, stop } = spawnTree(command, cwd, fd, env);
   return new Promise((resolve) => {
     const timer = setTimeout(stop, 15 * 60 * 1000);
     child.on("exit", (code) => {
@@ -164,6 +164,87 @@ async function streamChecks({ ai, apiFramework, useAuth, owner, database }) {
   ];
 }
 
+// The root Compose file runs both apps and the database. The test moves the
+// database to a port of its own, pushes the schema from the installed owner
+// app, and gives both apps the dummy keys
+const COMPOSE_PROJECT = "bts-mono-test";
+const POSTGRES_HOST_PORT = 45432;
+const MONGO_HOST_PORT = 47017;
+
+async function dockerChecks(c, fd) {
+  const { apiFramework, database, owner, payments } = c.config;
+  const hasApi = apiFramework !== "none";
+  const env = {
+    AI_GATEWAY_API_KEY: "dummy",
+    OPENAI_API_KEY: "dummy",
+    ...DUMMY_PAYMENT_ENV[payments],
+  };
+  const environment = Object.entries(env)
+    .map(([name, value]) => `      - ${name}=${value}`)
+    .join("\n");
+  const services = [
+    `  web:\n    environment:\n${environment}`,
+    hasApi && `  api:\n    environment:\n${environment}`,
+    database !== "none" &&
+      `  db:\n    ports: !override\n      - "127.0.0.1:${database === "mongoose" ? `${MONGO_HOST_PORT}:27017` : `${POSTGRES_HOST_PORT}:5432`}"`,
+  ].filter(Boolean);
+  fs.writeFileSync(
+    path.join(c.target, "compose.test.yml"),
+    `services:\n${services.join("\n")}\n`,
+  );
+  const compose = `docker compose -p ${COMPOSE_PROJECT} -f docker-compose.yml -f compose.test.yml`;
+  try {
+    if (database !== "none") {
+      const up = await run(`${compose} up -d --wait db`, c.target, fd);
+      if (up !== 0) return [["docker compose up db", 0, up]];
+      // Better Auth's collections, created before the first sign-up as the
+      // database docs describe
+      if (database === "mongoose") {
+        const created = await run(
+          `${compose} exec -T db mongosh myapp --quiet --eval "['user', 'session', 'account', 'verification', 'subscription'].forEach((name) => db.createCollection(name))"`,
+          c.target,
+          fd,
+        );
+        if (created !== 0) return [["database setup", 0, created]];
+      }
+    }
+    if (database === "prisma" || database === "drizzle") {
+      // The schema lives in packages/db, or in the owner app before it
+      const ownerDir = fs.existsSync(
+        path.join(c.target, "packages/db/package.json"),
+      )
+        ? "packages/db"
+        : hasApi && owner === "api"
+          ? "apps/api"
+          : "apps/web";
+      const push =
+        database === "prisma" ? "prisma db push" : "drizzle-kit push --force";
+      const pushed = await run(
+        `npx ${push}`,
+        path.join(c.target, ownerDir),
+        fd,
+        {
+          DATABASE_URL: `postgresql://postgres:postgres@localhost:${POSTGRES_HOST_PORT}/postgres`,
+        },
+      );
+      if (pushed !== 0) return [["database schema push", 0, pushed]];
+    }
+    const up = await run(`${compose} up -d --build --wait`, c.target, fd);
+    if (up !== 0) return [["docker compose up", 0, up]];
+    const label = (checks) =>
+      checks.map(([name, ...rest]) => [`docker: ${name}`, ...rest]);
+    return label([
+      ...(await monorepoChecks(c.config)),
+      ...(await aiChecks(c.config)),
+      ...(await paymentChecks(c.config)),
+    ]);
+  } finally {
+    await run(`${compose} logs`, c.target, fd);
+    await run(`${compose} down -v --rmi local`, c.target, fd);
+    fs.rmSync(path.join(c.target, "compose.test.yml"), { force: true });
+  }
+}
+
 async function main() {
   const results = [];
   for (const c of matrix.cases.filter(
@@ -194,7 +275,9 @@ async function main() {
       ]);
     }
 
-    if (checks.every(([, expected, actual]) => expected === actual)) {
+    const isBuilt = checks.every(([, expected, actual]) => expected === actual);
+    // A Mongoose app needs MongoDB to start, which only the Docker check runs
+    if (isBuilt && c.config.database !== "mongoose") {
       const hasApi = c.config.apiFramework !== "none";
       const stopApi = hasApi
         ? start(
@@ -226,6 +309,14 @@ async function main() {
       } finally {
         stopWeb();
         stopApi();
+      }
+    }
+    // Docker builds from the lockfile the install above wrote
+    if (isBuilt && c.config.useDocker && process.env.SKIP_DOCKER !== "1") {
+      try {
+        checks.push(...(await dockerChecks(c, fd)));
+      } catch (error) {
+        checks.push(["docker", "running", error.message]);
       }
     }
     fs.closeSync(fd);

@@ -44,6 +44,8 @@ export interface MonorepoApp {
   isOwner: boolean;
   // .env values that differ from the modules' defaults (ports, URLs)
   envOverrides: Record<string, string>;
+  // Its database files live in packages/db, which it re-exports
+  hasDbPackage?: boolean;
 }
 
 // Main configuration object for the build pipeline
@@ -106,6 +108,43 @@ export const DEFAULT_CHOICES: StackChoices = {
   initGit: true,
   installDeps: false,
 };
+
+// Modules the add command can add to a project that already exists
+export const addModuleOptions = [
+  {
+    value: "database" as const,
+    label: "Database",
+    hint: "Prisma, Drizzle, or Mongoose",
+  },
+  { value: "auth" as const, label: "Authentication", hint: "Better Auth" },
+  { value: "ai" as const, label: "AI chat" },
+  {
+    value: "payments" as const,
+    label: "Payments",
+    hint: "adds auth and a database too",
+  },
+  { value: "docker" as const, label: "Docker" },
+  {
+    value: "rate-limit" as const,
+    label: "Rate limiting",
+    hint: "Express and NestJS",
+  },
+  { value: "ci" as const, label: "GitHub Actions CI" },
+  { value: "agents" as const, label: "AGENTS.md" },
+  { value: "vscode" as const, label: "VS Code settings" },
+];
+
+export type AddModule = (typeof addModuleOptions)[number]["value"];
+
+// What the add command was asked to add
+export interface AddRequest {
+  modules: AddModule[];
+  // The SDK for "ai", the provider for "payments", and the library for
+  // "database", when given as flags or answered
+  ai?: Exclude<AiSdk, "none">;
+  payments?: Exclude<Payments, "none">;
+  database?: Exclude<Database, "none">;
+}
 
 // Port the generated server listens on
 export const DEFAULT_PORT = 3000;
@@ -215,6 +254,10 @@ export interface TemplateContext {
   hasSessionClient: boolean;
   // The api of a monorepo, which only the web app's proxy calls
   isMonorepoApi: boolean;
+  // Set in each app of a monorepo
+  isMonorepoApp: boolean;
+  // A monorepo app whose database files live in packages/db
+  hasDbPackage: boolean;
   docker: DockerCommands;
   // Variables the CI build step sets
   ciBuildEnv: { name: string; value: string }[];

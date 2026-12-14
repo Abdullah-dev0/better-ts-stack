@@ -84,7 +84,7 @@ A generated project is built from modules. Each module adds its own template fil
 </Card>
 
   <Card title="Docker" href="/docs/modules/docker" icon={<Container className="text-blue-400" />}>
-    Multi-stage Dockerfile and docker-compose.yml. Available for every app type, except a monorepo
+    Multi-stage Dockerfile and docker-compose.yml. Available for every app type. A monorepo gets one Dockerfile for each app
   </Card>
 </Cards>
 
@@ -177,6 +177,8 @@ The final `package.json` will include:
 ## Extending after generation
 
 All generated code is plain TypeScript, so you can edit any file.
+
+To add a module to a project you already have, run `npx better-ts-stack add`. It asks which modules you want. See [Adding modules later](/docs/usage#adding-modules-later). To bring an older project up to the current templates, run `npx better-ts-stack@latest upgrade`. See [Upgrading a project](/docs/usage#upgrading-a-project).
 
 ### Adding to the backend
 

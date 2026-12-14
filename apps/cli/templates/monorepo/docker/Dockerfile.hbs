@@ -1,0 +1,111 @@
+# Built from the monorepo root, as the Compose file there does:
+#   docker build -f {{appDir}}/Dockerfile .
+# turbo prune keeps this app and what it uses from the workspace. It reads the
+# lockfile, so install once before the first build
+FROM node:24-alpine AS base
+WORKDIR /app
+RUN apk add --no-cache libc6-compat
+{{#if docker.setup}}
+{{docker.setup}}
+{{/if}}
+
+# This app's part of the workspace: out/json holds the package.json files and
+# the lockfile, out/full the source
+FROM base AS pruner
+COPY . .
+RUN npx --yes turbo@{{turboVersion}} prune {{appName}} --docker
+
+# Build stage
+FROM base AS builder
+COPY --from=pruner /app/out/json/ ./
+RUN {{docker.install}}
+COPY --from=pruner /app/out/full/ ./
+{{#if hasApiUrlArg}}
+# Next.js writes the api's address into its rewrites at build time
+ARG API_URL=http://localhost:{{apiPort}}
+{{/if}}
+{{#if useAuth}}
+{{#if (eq framework 'nextjs')}}
+# next build loads the auth route, which initializes Better Auth. The build gets
+# a placeholder secret for this command only; the real one is supplied at runtime.
+{{/if}}
+{{/if}}
+RUN {{#each ciBuildEnv}}{{name}}="{{value}}" {{/each}}{{docker.run}} build
+
+{{#if (eq framework 'nextjs')}}
+# Production stage. The standalone output holds the server and the
+# dependencies it uses, from the monorepo root down
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+
+COPY --from=builder --chown=nextjs:nodejs /app/{{appDir}}/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/{{appDir}}/.next/static ./{{appDir}}/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/{{appDir}}/public ./{{appDir}}/public
+
+USER nextjs
+EXPOSE {{port}}
+ENV PORT={{port}} HOSTNAME=0.0.0.0
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:{{port}}/ || exit 1
+
+CMD ["node", "{{appDir}}/server.js"]
+{{else if (eq framework 'tanstack')}}
+# Production stage. Nitro bundles the server and the dependencies it needs
+# into .output, so no install is needed here
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 tanstackuser
+
+COPY --from=builder --chown=tanstackuser:nodejs /app/{{appDir}}/.output ./.output
+
+USER tanstackuser
+EXPOSE {{port}}
+ENV PORT={{port}}
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:{{port}}/ || exit 1
+
+CMD ["node", ".output/server/index.mjs"]
+{{else}}
+# Production dependencies of this app, installed in their own stage so that
+# the package manager and its download cache stay out of the final image
+FROM base AS deps
+COPY --from=pruner /app/out/json/ ./
+RUN {{docker.installProduction}}
+
+# Production stage
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 appuser
+
+COPY --from=deps /app ./
+COPY --from=builder --chown=appuser:nodejs /app/{{appDir}}/dist ./{{appDir}}/dist
+{{#if hasDbPackage}}
+COPY --from=builder --chown=appuser:nodejs /app/packages/db/dist ./packages/db/dist
+{{/if}}
+WORKDIR /app/{{appDir}}
+
+USER appuser
+EXPOSE {{port}}
+ENV PORT={{port}}
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:{{port}}/health || exit 1
+
+{{#if (eq framework 'nestjs')}}
+CMD ["node", "dist/main.js"]
+{{else}}
+CMD ["node", "dist/index.js"]
+{{/if}}
+{{/if}}

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Footer } from "@/components/footer";
 import { InitPane } from "@/components/home/init-pane";
+import { LaterCommands } from "@/components/home/later-commands";
 import { ModuleTable } from "@/components/home/module-table";
 import { Pane } from "@/components/home/pane";
 import { Recipes } from "@/components/home/recipes";
@@ -57,6 +58,7 @@ export default async function Home() {
           className="border-border border-b"
         >
           <ModuleTable />
+          <LaterCommands />
         </Pane>
 
         <Pane label="principles" index="04" className="border-border border-b">

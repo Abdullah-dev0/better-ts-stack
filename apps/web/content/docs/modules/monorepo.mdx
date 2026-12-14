@@ -52,10 +52,39 @@ With the api as the owner:
 - `CORS_ORIGIN` is the web origin, which Better Auth trusts.
 - Social sign-in buttons are shown for the providers listed in `AUTH_PROVIDERS` in `apps/web/.env`, for example `github,google`. Their keys go in `apps/api/.env`.
 
+## Database package
+
+With a database, the schema, the client, and the models live in `packages/db`, a workspace package named `@repo/db` that both apps can import:
+
+```ts
+import { prisma } from "@repo/db";
+```
+
+- Prisma: `prisma/schema.prisma` and `prisma.config.ts`; the client is generated into `src/generated`. Drizzle: `src/schema.ts` and `drizzle.config.ts`. Mongoose: the connection and `src/models/`.
+- The app that owns users and data keeps its database files (for example `src/lib/prisma.ts`) as one-line re-exports of the package, so its imports did not change. Its `.env` holds the database URL, which the package's config files read.
+- The package builds to `dist` with `tsc`, and Turborepo builds it before the apps (`dependsOn: ["^build"]`). `dev` watches it.
+- Run the database scripts from the root: `db:generate`, `db:migrate`, `db:push`, and `db:studio`.
+
+`better-ts-stack upgrade` moves an older monorepo's database files into the package, with your edits and your migrations, and points imports of the old generated Prisma client at `@repo/db`.
+
+## Docker
+
+With `--docker`, each app gets a `Dockerfile` and the root gets `docker-compose.yml` and `.dockerignore`. Run everything from the root:
+
+```bash
+npm run docker:up
+npm run docker:logs
+npm run docker:down
+```
+
+Compose runs `web` on port 3000, `api` on port 3001, and the database when there is one. Each image is built from the root: `turbo prune` keeps the app and the workspace packages it uses, so the image installs only what that app needs. `turbo prune` reads the lockfile, so install once before the first build. Inside Docker, `API_URL` is `http://api:3001`; Compose passes it to `next build` as a build argument, because Next.js writes its rewrites at build time. Each app reads its own `.env`, and the database URL is replaced with the `db` service's.
+
+To build one image on its own, run from the root: `docker build -f apps/api/Dockerfile .`
+
 ## Limits
 
-- `--docker` is not available with `--monorepo` yet.
 - `--ci` adds one workflow at the root, which runs the install, build, type-check, and lint for every app.
-- Each app keeps its own `tsconfig.json` and ESLint config. A shared `packages/db` is planned together with payments.
+- Each app keeps its own `tsconfig.json` and ESLint config.
+- Mongoose with a NestJS api as the owner stays in the api: NestJS makes its schemas with its own Mongoose module, so there is no `packages/db`.
 - Next.js reads its rewrites at build time, so set `API_URL` before `next build` when the api runs elsewhere. Turborepo includes `API_URL` in the build's cache key, so a new value builds again.
 - The api reads the client IP for its rate limits from the `X-Forwarded-For` header the web app sends. The TanStack Start proxy sets it to the real client IP. Next.js passes on a value the client sent, so deploy `apps/web` behind a host or reverse proxy that overwrites `X-Forwarded-For`, and never expose `apps/api` to the internet directly.

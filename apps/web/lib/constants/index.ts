@@ -13,21 +13,15 @@ export const SECTIONS = [
 export interface NavLink {
   href: string;
   label: string;
-  external: boolean;
 }
 
 // Links to sections of the home page only show in the mobile menu; wider
 // screens reach them from the status bar
 export const NAV_LINKS = [
-  { href: "/docs", label: "Docs", external: false, isSection: false },
-  { href: "/builder", label: "Builder", external: false, isSection: false },
-  { href: "/#modules", label: "Modules", external: false, isSection: true },
-  {
-    href: "/docs/upgrade-notes",
-    label: "Changelog",
-    external: false,
-    isSection: false,
-  },
+  { href: "/docs", label: "Docs", isSection: false },
+  { href: "/builder", label: "Builder", isSection: false },
+  { href: "/#modules", label: "Modules", isSection: true },
+  { href: "/docs/upgrade-notes", label: "Changelog", isSection: false },
 ] as const satisfies readonly (NavLink & { isSection: boolean })[];
 
 // ============================================================================
@@ -39,12 +33,7 @@ export const INIT_PANE = {
     "A CLI that scaffolds Express, NestJS, Next.js, and TanStack Start projects with a database, authentication, and Docker already set up.",
   hint: "Run it with no flags and it asks for each option.",
   builder: {
-    text: "Pick every option here and copy the generated command.",
     link: "open builder",
-  },
-  docs: {
-    text: "Flags, prompts, and the generated structure.",
-    link: "read the docs",
   },
 } as const;
 
@@ -162,7 +151,45 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
       "A multi-stage Dockerfile, a Compose file, and scripts to run them.",
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
+  {
+    flag: "--ci",
+    title: "GitHub Actions CI",
+    description: "A workflow that installs, builds, type-checks, and lints.",
+    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
+  },
+  {
+    flag: "--agents",
+    title: "AGENTS.md",
+    description: "Instructions for AI coding agents, on by default.",
+    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
+  },
+  {
+    flag: "--vscode",
+    title: "VS Code settings",
+    description: "Workspace settings and recommended extensions.",
+    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
+  },
 ];
+
+// ============================================================================
+// LATER COMMANDS: what the CLI does with a project that already exists
+// ============================================================================
+export const LATER_COMMANDS = [
+  {
+    title: "add a module later",
+    description:
+      "Puts auth, AI chat, payments, Docker, and more into a project you already have.",
+    command: "npx better-ts-stack@latest add",
+    href: "/docs/usage#adding-modules-later",
+  },
+  {
+    title: "upgrade an older project",
+    description:
+      "Merges the current templates into your project and keeps your edits.",
+    command: "npx better-ts-stack@latest upgrade",
+    href: "/docs/usage#upgrading-a-project",
+  },
+] as const;
 
 // ============================================================================
 // PRINCIPLES PANE
@@ -194,4 +221,4 @@ export const FOOTER_LINKS = [
   { href: "/docs/troubleshooting", label: "troubleshooting", external: false },
   { href: GITHUB_URL, label: "github", external: true },
   { href: NPM_URL, label: "npm", external: true },
-] as const satisfies readonly NavLink[];
+] as const satisfies readonly (NavLink & { external: boolean })[];

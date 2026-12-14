@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:templates -- "$RUNNER_TEMP/matrix"
+      - run: node scripts/test-add.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
+      - run: node scripts/test-upgrade.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
       - run: node scripts/check-matrix.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
       - run: node scripts/smoke-matrix.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
       - run: node scripts/docker-matrix.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}

@@ -15,6 +15,8 @@ Prisma 7 does not support MongoDB, so the CLI offers Mongoose for MongoDB projec
 
 The CLI does not start a database for you. Run PostgreSQL or MongoDB yourself, or use a hosted database, and use a separate database for each application.
 
+To add a database to a project that has none, run `npx better-ts-stack add database`. See [Adding modules later](/docs/usage#adding-modules-later).
+
 ## Prisma and PostgreSQL
 
 Set `DATABASE_URL` in `.env` to your PostgreSQL connection string. In Prisma 7 the connection URL is set in `prisma.config.ts`, not in `schema.prisma`. The generated `prisma.config.ts` reads it from `.env` with `dotenv`.

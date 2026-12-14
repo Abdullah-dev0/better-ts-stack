@@ -10,8 +10,9 @@ import {
   generateEnvFile,
   generatePackageJson,
   generatePnpmWorkspace,
-  generateStackFile,
+  writeStackRecord,
 } from "./configGenerator";
+import { generateDbPackage } from "./dbPackage";
 import { installDependencies } from "./dependencyInstaller";
 import { copyModuleFiles, processTemplateFiles } from "./fileProcessor";
 import { initializeGitRepository } from "./gitInitializer";
@@ -53,14 +54,14 @@ async function buildProjectFiles(
   if (config.framework === "tanstack") await generateRouteTree(targetDir);
 
   await generatePackageJson(targetDir, mergedConfig, config);
-  // A monorepo has one pnpm-workspace.yaml and one stack file, at the root
+  // A monorepo has one pnpm-workspace.yaml and one stack record, at the root
   if (config.packageManager === "pnpm" && !config.app) {
     await generatePnpmWorkspace(targetDir, mergedConfig.overrides);
   }
 
   await generateEnvFile(targetDir, mergedConfig.envVars);
   await generateReadme(targetDir, config, mergedConfig);
-  if (!config.app) await generateStackFile(targetDir, config);
+  if (!config.app) await writeStackRecord(targetDir, config);
 }
 
 // Main function to orchestrate the project construction process
@@ -92,9 +93,10 @@ export async function build(
       for (const app of apps) {
         await build(app.config, path.join(targetDir, app.dir));
       }
+      await generateDbPackage(targetDir, config);
       await generateMonorepoFiles(targetDir, config, apps);
       await generateMonorepoReadme(targetDir, config);
-      await generateStackFile(targetDir, config);
+      await writeStackRecord(targetDir, config);
     } else {
       await buildProjectFiles(config, targetDir);
     }

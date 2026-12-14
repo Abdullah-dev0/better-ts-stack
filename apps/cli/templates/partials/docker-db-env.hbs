@@ -1,0 +1,8 @@
+{{#if (or (eq database 'prisma') (eq database 'drizzle'))}}
+      # Inside Docker the database is the "db" service, not localhost
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres
+{{/if}}
+{{#if (eq database 'mongoose')}}
+      # Inside Docker the database is the "db" service, not localhost
+      - MONGODB_URI=mongodb://db:27017/myapp?directConnection=true
+{{/if}}

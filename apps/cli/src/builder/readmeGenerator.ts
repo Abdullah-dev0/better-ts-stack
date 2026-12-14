@@ -104,7 +104,13 @@ export function renderReadme(
       `- **Rate limiting:** 100 requests per client IP in 15 minutes${config.useAuth && !isRemote ? ", and 10 sign-up or login attempts" : ""}`
     );
   }
-  if (config.useDocker) lines.push("- **Docker:** Dockerfile and Compose file");
+  if (config.useDocker) {
+    lines.push(
+      config.app
+        ? "- **Docker:** a Dockerfile built from the monorepo root, run by the root Compose file"
+        : "- **Docker:** Dockerfile and Compose file"
+    );
+  }
   if (config.useCi) {
     lines.push(
       "- **CI:** GitHub Actions builds, type-checks, and lints every push to `main` and every pull request"

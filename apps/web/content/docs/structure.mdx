@@ -39,8 +39,8 @@ The layout of a generated project depends on the options you select. This page s
 
 The base template has three source files: `src/index.ts`, `src/env.ts`, and
 `src/routes/health.ts`. Every project also gets a `README.md` that lists its
-stack, setup steps, scripts, and environment variables, and a
-`better-ts-stack.json` that records the options it was generated with.
+stack, setup steps, scripts, and environment variables. The `betterTsStack`
+key at the end of `package.json` records the options it was generated with.
 
 ### With PostgreSQL, Prisma, auth, and Docker
 
@@ -441,16 +441,24 @@ A TanStack Start project is a **single Vite-based application** at the project r
         <File name="package.json" />
       </Folder>
     </Folder>
+    <Folder name="packages">
+      <Folder name="db">
+        <File name="prisma/schema.prisma" />
+        <File name="src/index.ts" />
+        <File name="package.json" />
+      </Folder>
+    </Folder>
     <File name="AGENTS.md" />
     <File name="CLAUDE.md" />
     <File name="package.json" />
     <File name="turbo.json" />
     <File name="README.md" />
-    <File name="better-ts-stack.json" />
   </Folder>
 </Files>
 
-The root `package.json` lists the workspaces (pnpm uses `pnpm-workspace.yaml` instead) and runs `dev`, `build`, `start`, `lint`, and `type:check` in every app through Turborepo. The root `AGENTS.md` and `CLAUDE.md` are for agents opened there, and `--vscode` adds a root `.vscode/` that combines both apps' settings. `apps/api` is left out with `--api none`. See [Monorepo](/docs/modules/monorepo).
+The root `package.json` lists the workspaces (pnpm uses `pnpm-workspace.yaml` instead) and runs `dev`, `build`, `start`, `lint`, and `type:check` in every app through Turborepo. The root `AGENTS.md` and `CLAUDE.md` are for agents opened there, and `--vscode` adds a root `.vscode/` that combines both apps' settings. `--docker` adds a `Dockerfile` to each app and `docker-compose.yml` and `.dockerignore` at the root. `apps/api` is left out with `--api none`.
+
+With a database, the schema, the client, and the models live in `packages/db` (`@repo/db`), which both apps can import. The app that owns users and data keeps its old database files as one-line re-exports of the package, and its `.env` holds the database URL. See [Monorepo](/docs/modules/monorepo).
 
 ## Key file descriptions
 

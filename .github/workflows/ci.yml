@@ -67,6 +67,10 @@ jobs:
       # Generated outside the repository so the projects do not pick up its configs
       - name: Generate every template combination
         run: npm run test:templates -- "$RUNNER_TEMP/matrix"
+      - name: Add modules to generated projects
+        run: node scripts/test-add.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
+      - name: Upgrade projects made by the previous release
+        run: node scripts/test-upgrade.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
       - name: Install, build, type-check, and lint
         run: node scripts/check-matrix.cjs "$RUNNER_TEMP/matrix/matrix.json" ${{ matrix.framework }}
       - name: Start the built projects and check HTTP responses

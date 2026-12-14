@@ -2,6 +2,8 @@
 
 Instructions for AI coding agents working in {{projectName}}. Read this before making changes.
 
+If `better-ts-stack-upgrade.md` exists, follow it first: it finishes an upgrade of this project's better-ts-stack templates.
+
 ## Stack
 
 {{#if (eq framework 'express')}}
@@ -42,7 +44,11 @@ Instructions for AI coding agents working in {{projectName}}. Read this before m
 - Rate limiting on every route except `/health`
 {{/if}}
 {{#if useDocker}}
+{{#if isMonorepoApp}}
+- Docker: this app's `Dockerfile`, built from the monorepo root and run by the root `docker-compose.yml`
+{{else}}
 - Docker: `Dockerfile` and `docker-compose.yml`
+{{/if}}
 {{/if}}
 {{#if useCi}}
 - GitHub Actions CI in `.github/workflows/ci.yml`
@@ -57,11 +63,15 @@ Instructions for AI coding agents working in {{projectName}}. Read this before m
 - Build: `{{docker.run}} build`
 - Type-check: `{{docker.run}} type:check`
 - Lint: `{{docker.run}} lint`
+{{#if hasDbPackage}}
+- The database schema, client, and models are in `packages/db` (`@repo/db`) at the monorepo root; the database files here re-export it. Change them there, and run the database scripts (`db:migrate`) at the root
+{{else}}
 {{#if (eq database 'prisma')}}
 - After changing `prisma/schema.prisma`: `{{docker.run}} prisma:migrate` creates and applies a migration and regenerates the client
 {{/if}}
 {{#if (eq database 'drizzle')}}
 - After changing the schema: `{{docker.run}} db:generate` writes a migration, then `{{docker.run}} db:migrate` applies it
+{{/if}}
 {{/if}}
 
 ## Before you finish

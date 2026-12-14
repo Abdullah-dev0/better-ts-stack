@@ -15,15 +15,24 @@ import {
 } from "../types";
 import { loadBuildInputs } from "./buildPlanner";
 import { generatePnpmWorkspace } from "./configGenerator";
-import { copyModuleFiles, processTemplateFiles } from "./fileProcessor";
+import { DB_PACKAGE_DIR, DB_PACKAGE_NAME, getDbPackage } from "./dbPackage";
+import {
+  compileTemplate,
+  copyModuleFiles,
+  processTemplateFiles,
+} from "./fileProcessor";
 import {
   API_PORT,
+  DOCKER_SCRIPTS,
   getMonorepoApps,
   MonorepoApp,
+  runInApp,
   TURBO_VERSION,
   WEB_PORT,
 } from "./monorepoApps";
 import { buildTemplateContext, getCiBuildEnv } from "./templateContext";
+
+export { runInApp };
 
 // Used when the package manager cannot be asked for its version; Turborepo
 // needs the packageManager field to find the workspace
@@ -60,21 +69,6 @@ async function collectAppDependencies(
     typescript ||= mergedConfig.devDependencies.typescript ?? "";
   }
   return { overrides, typescript };
-}
-
-// Runs a script of one app from the root. No cd and &&, which Windows
-// PowerShell 5.1 cannot run
-export function runInApp(
-  packageManager: PackageManager,
-  appDir: string,
-  script: string
-): string {
-  const commands: Record<PackageManager, string> = {
-    npm: `npm run ${script} -w ${appDir}`,
-    pnpm: `pnpm --dir ${appDir} run ${script}`,
-    bun: `bun run --cwd ${appDir} ${script}`,
-  };
-  return commands[packageManager];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -162,6 +156,8 @@ async function generateRootAgents(
     "",
     `Instructions for AI coding agents working in ${config.projectName}, a Turborepo monorepo. Read this before making changes.`,
     "",
+    "If `better-ts-stack-upgrade.md` exists, follow it first: it finishes an upgrade of this project's better-ts-stack templates.",
+    "",
     "## Apps",
     "",
     ...apps.map(
@@ -170,6 +166,7 @@ async function generateRootAgents(
     ),
     "",
     "Each app also has its own AGENTS.md with its stack, layout, and conventions: read it before you change that app.",
+    ...dbPackageLines(config),
     ...(hasApi
       ? [
           "",
@@ -194,6 +191,11 @@ async function generateRootAgents(
     `- Build: \`${pm} run build\``,
     `- Type-check: \`${pm} run type:check\``,
     `- Lint: \`${pm} run lint\``,
+    ...(getDbPackage(config)?.scripts["db:migrate"]
+      ? [
+          `- After changing the database schema: \`${pm} run db:migrate\` creates and applies a migration`,
+        ]
+      : []),
     "",
     "## Before you finish",
     "",
@@ -226,6 +228,19 @@ const TURBO_JSON = {
   },
 };
 
+// With packages/db, every task of an app waits for the package's build: the
+// apps import its compiled output
+function getTurboJson(hasPackages: boolean) {
+  if (!hasPackages) return TURBO_JSON;
+  const tasks = Object.fromEntries(
+    Object.entries(TURBO_JSON.tasks).map(([name, task]) => [
+      name,
+      name === "start" ? task : { dependsOn: ["^build"], ...task },
+    ])
+  );
+  return { ...TURBO_JSON, tasks };
+}
+
 const ROOT_GITIGNORE = `node_modules
 .turbo
 .env
@@ -241,6 +256,8 @@ export async function generateMonorepoFiles(
     const { overrides, typescript } = await collectAppDependencies(apps);
     const { packageManager } = config;
     const tasks = ["dev", "build", "start", "lint", "type:check"];
+    const dbPackage = getDbPackage(config);
+    const workspaces = dbPackage ? ["apps/*", "packages/*"] : ["apps/*"];
     const packageJson = {
       name: config.projectName,
       version: "1.0.0",
@@ -248,10 +265,21 @@ export async function generateMonorepoFiles(
       packageManager: `${packageManager}@${getPackageManagerVersion(packageManager)}`,
       engines: { node: ">=24.0.0" },
       // pnpm reads the workspace from pnpm-workspace.yaml
-      ...(packageManager !== "pnpm" && { workspaces: ["apps/*"] }),
-      scripts: Object.fromEntries(
-        tasks.map((task) => [task, `turbo run ${task}`])
-      ),
+      ...(packageManager !== "pnpm" && { workspaces }),
+      scripts: {
+        ...Object.fromEntries(tasks.map((task) => [task, `turbo run ${task}`])),
+        // The database scripts run in packages/db
+        ...(dbPackage &&
+          Object.fromEntries(
+            Object.keys(dbPackage.scripts)
+              .filter((script) => script.startsWith("db:"))
+              .map((script) => [
+                script,
+                runInApp(packageManager, DB_PACKAGE_DIR, script),
+              ])
+          )),
+        ...(config.useDocker && DOCKER_SCRIPTS),
+      },
       devDependencies: {
         turbo: TURBO_VERSION,
         // VS Code at the root uses the workspace TypeScript from the root
@@ -268,11 +296,11 @@ export async function generateMonorepoFiles(
     );
     await fs.writeFile(
       path.join(targetDir, "turbo.json"),
-      JSON.stringify(TURBO_JSON, null, 2) + "\n"
+      JSON.stringify(getTurboJson(Boolean(dbPackage)), null, 2) + "\n"
     );
     await fs.writeFile(path.join(targetDir, ".gitignore"), ROOT_GITIGNORE);
     if (packageManager === "pnpm") {
-      await generatePnpmWorkspace(targetDir, overrides, ["apps/*"]);
+      await generatePnpmWorkspace(targetDir, overrides, workspaces);
     }
 
     if (config.useCi) {
@@ -286,6 +314,7 @@ export async function generateMonorepoFiles(
       await processTemplateFiles(path.join(targetDir, ".github"), context);
     }
 
+    if (config.useDocker) await generateMonorepoDocker(targetDir, config, apps);
     if (config.useVscode) await generateRootVscode(targetDir, config, apps);
     if (config.useAgents) await generateRootAgents(targetDir, config, apps);
   } catch (error) {
@@ -297,6 +326,65 @@ export async function generateMonorepoFiles(
   }
 }
 
+const DOCKER_TEMPLATES = path.join(
+  __dirname,
+  "../../templates/monorepo/docker"
+);
+
+// A Dockerfile in each app, built from the root with turbo prune, and the
+// root Compose file that runs both apps and the database
+async function generateMonorepoDocker(
+  targetDir: string,
+  config: ProjectConfig,
+  apps: MonorepoApp[]
+): Promise<void> {
+  const hasApi = config.apiFramework !== "none";
+  const isWebOwner = !hasApi || config.owner === "web";
+  const shared = {
+    turboVersion: TURBO_VERSION.replace(/^\^/, ""),
+    webPort: WEB_PORT,
+    apiPort: API_PORT,
+    hasApi,
+    hasApiUrlArg: hasApi && config.framework === "nextjs",
+  };
+  const render = async (name: string, context: TemplateContext) =>
+    compileTemplate(
+      await fs.readFile(path.join(DOCKER_TEMPLATES, name), "utf-8"),
+      context
+    );
+
+  for (const app of apps) {
+    const isWeb = app.dir === "apps/web";
+    const context = {
+      ...buildTemplateContext(app.config),
+      ...shared,
+      hasApiUrlArg: isWeb && shared.hasApiUrlArg,
+      appDir: app.dir,
+      appName: app.config.projectName,
+      hasDbPackage: Boolean(app.config.app?.hasDbPackage),
+      port: isWeb ? WEB_PORT : API_PORT,
+    };
+    await fs.writeFile(
+      path.join(targetDir, app.dir, "Dockerfile"),
+      await render("Dockerfile.hbs", context)
+    );
+  }
+  const context = {
+    ...buildTemplateContext(config),
+    ...shared,
+    isWebOwner,
+    webDatabase: isWebOwner && config.database !== "none",
+  };
+  await fs.writeFile(
+    path.join(targetDir, "docker-compose.yml"),
+    await render("docker-compose.yml.hbs", context)
+  );
+  await fs.copy(
+    path.join(DOCKER_TEMPLATES, ".dockerignore"),
+    path.join(targetDir, ".dockerignore")
+  );
+}
+
 const FRAMEWORK_NAMES: Record<string, string> = {
   nextjs: "Next.js",
   tanstack: "TanStack Start",
@@ -305,7 +393,7 @@ const FRAMEWORK_NAMES: Record<string, string> = {
 };
 
 // The folder of the app that owns users and data
-function getOwnerDir(config: ProjectConfig): string {
+export function getOwnerDir(config: ProjectConfig): string {
   return config.apiFramework === "none" || config.owner === "web"
     ? "apps/web"
     : "apps/api";
@@ -319,6 +407,16 @@ function getOwnedParts(config: ProjectConfig): string[] {
     config.ai !== "none" && "the AI chat route",
     config.payments !== "none" && "the payments webhook",
   ].filter((part): part is string => Boolean(part));
+}
+
+// Where the database code lives, for the root README and AGENTS.md
+function dbPackageLines(config: ProjectConfig): string[] {
+  const dbPackage = getDbPackage(config);
+  if (!dbPackage) return [];
+  return [
+    "",
+    `\`${DB_PACKAGE_DIR}\` (\`${DB_PACKAGE_NAME}\`) holds the database schema, client, and models, which both apps can import. \`${dbPackage.ownerDir}\` re-exports them from its old files, and its \`.env\` holds the database URL.`,
+  ];
 }
 
 export async function generateMonorepoReadme(
@@ -348,6 +446,7 @@ export async function generateMonorepoReadme(
           `\`${getOwnerDir(config)}\` owns users and data: ${owned.join(", ")}.${config.useAuth ? " The other app asks it for the session of each request." : ""}`,
         ]
       : []),
+    ...dbPackageLines(config),
     "",
     "## Commands",
     "",
@@ -394,8 +493,17 @@ export function generateMonorepoNextSteps(
       prisma: ["prisma:generate", "prisma:migrate"],
       drizzle: ["db:generate", "db:migrate"],
     };
-  for (const script of databaseScripts[config.database] ?? []) {
-    steps.push(runInApp(pm, owner, script));
+  // With packages/db the database scripts run from the root
+  const dbPackage = getDbPackage(config);
+  if (dbPackage) {
+    const scripts = Object.keys(dbPackage.scripts);
+    for (const script of ["db:generate", "db:migrate"]) {
+      if (scripts.includes(script)) steps.push(`${pm} run ${script}`);
+    }
+  } else {
+    for (const script of databaseScripts[config.database] ?? []) {
+      steps.push(runInApp(pm, owner, script));
+    }
   }
 
   if (ownerApp) steps.push(...getMongoAuthSteps(ownerApp.config));
@@ -408,5 +516,8 @@ export function generateMonorepoNextSteps(
   );
   if (config.useAuth) steps.push("Visit /sign-up to create your first account");
   if (config.ai !== "none") steps.push("Visit /chat to talk to the model");
+  if (config.useDocker) {
+    steps.push(`To run everything in Docker instead: ${pm} run docker:up`);
+  }
   return steps;
 }

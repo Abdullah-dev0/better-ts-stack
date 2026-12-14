@@ -79,11 +79,16 @@ async function askFramework(): Promise<Framework | symbol> {
       });
 }
 
-async function askDatabase(): Promise<Database | symbol> {
+// The database and its ORM. Without "None" when the stack needs one
+export async function askDatabase(
+  isNoneAllowed = true
+): Promise<Database | symbol> {
   const system = await select({
     message: "Database",
-    options: databaseSystemOptions,
-    initialValue: "none",
+    options: isNoneAllowed
+      ? databaseSystemOptions
+      : databaseSystemOptions.filter((option) => option.value !== "none"),
+    initialValue: isNoneAllowed ? "none" : "postgresql",
   });
   if (isCancel(system) || system === "none") return system;
 
@@ -187,7 +192,7 @@ export async function collectStackChoices(
     : "none";
   const hasServer = monorepo && apiFramework !== "none";
 
-  const database = await ask(preset.database, askDatabase);
+  const database = await ask(preset.database, () => askDatabase());
   const packageManager = await ask(preset.packageManager, () =>
     select({
       message: "Package manager",
@@ -196,19 +201,9 @@ export async function collectStackChoices(
     })
   );
 
-  // shortcut: each app's Dockerfile installs from its own lockfile, which a
-  // workspace does not have; needs turbo prune and a root Compose file
-  if (monorepo && preset.useDocker) {
-    throw buildError(
-      "Docker is not available for monorepos yet. Leave out --docker",
-      "INVALID_ARGUMENT"
-    );
-  }
-  const useDocker = monorepo
-    ? false
-    : await ask(preset.useDocker, () =>
-        confirm({ message: "Add Docker?", initialValue: false })
-      );
+  const useDocker = await ask(preset.useDocker, () =>
+    confirm({ message: "Add Docker?", initialValue: false })
+  );
 
   // Better Auth stores users and sessions, so full-stack auth needs a
   // database; an api server can run it without one (in memory)

@@ -10,15 +10,17 @@ import {
   ProjectConfig,
   TemplateContext,
 } from "../types";
-import {
-  GENERATED_SECRETS,
-  mergeConfigurations,
-  STACK_FILE,
-} from "./configGenerator";
+import { GENERATED_SECRETS, mergeConfigurations } from "./configGenerator";
+import { DB_PACKAGE_DIR, getDbPackage, listDbPackageFiles } from "./dbPackage";
 import { listModuleFiles } from "./fileProcessor";
 import { isInsideGitRepository } from "./gitInitializer";
 import { selectModules } from "./moduleSelector";
-import { getMonorepoApps, TURBO_VERSION } from "./monorepoApps";
+import {
+  DOCKER_SCRIPTS,
+  getMonorepoApps,
+  runInApp,
+  TURBO_VERSION,
+} from "./monorepoApps";
 import { ROUTE_TREE_FILE } from "./routeTree";
 import { buildTemplateContext } from "./templateContext";
 
@@ -75,10 +77,9 @@ export async function planBuild(
 
   // Later modules overwrite files of earlier ones, so each path is listed once
   const files = new Set(GENERATED_FILES);
-  // A monorepo has one stack file and one pnpm-workspace.yaml, at the root
-  if (!config.app) {
-    files.add(STACK_FILE);
-    if (config.packageManager === "pnpm") files.add("pnpm-workspace.yaml");
+  // A monorepo has one pnpm-workspace.yaml, at the root
+  if (!config.app && config.packageManager === "pnpm") {
+    files.add("pnpm-workspace.yaml");
   }
   if (config.framework === "tanstack") files.add(ROUTE_TREE_FILE);
   for (const module of modules) {
@@ -121,13 +122,7 @@ async function planMonorepo(
     overrides: {},
     scripts: {},
     envVars: {},
-    files: [
-      "package.json",
-      "turbo.json",
-      ".gitignore",
-      "README.md",
-      STACK_FILE,
-    ],
+    files: ["package.json", "turbo.json", ".gitignore", "README.md"],
     commands: [],
   };
   if (config.packageManager === "pnpm") plan.files.push("pnpm-workspace.yaml");
@@ -136,10 +131,13 @@ async function planMonorepo(
     plan.files.push(".vscode/settings.json", ".vscode/extensions.json");
   }
   if (config.useAgents) plan.files.push("AGENTS.md", "CLAUDE.md");
+  // Each app's Dockerfile is built from the root, where Compose runs them
+  if (config.useDocker) plan.files.push("docker-compose.yml", ".dockerignore");
 
   for (const app of getMonorepoApps(config)) {
     const appPlan = await planBuild(app.config, path.join(targetDir, app.dir));
     plan.files.push(...appPlan.files.map((file) => `${app.dir}/${file}`));
+    if (config.useDocker) plan.files.push(`${app.dir}/Dockerfile`);
     Object.assign(plan.dependencies, appPlan.dependencies);
     Object.assign(plan.devDependencies, appPlan.devDependencies);
     Object.assign(plan.overrides, appPlan.overrides);
@@ -149,6 +147,29 @@ async function planMonorepo(
   }
   for (const task of ["dev", "build", "start", "lint", "type:check"]) {
     plan.scripts[task] = `turbo run ${task}`;
+  }
+  if (config.useDocker) Object.assign(plan.scripts, DOCKER_SCRIPTS);
+
+  // The owner's database files move into packages/db, which runs the
+  // database scripts from the root
+  const dbPackage = getDbPackage(config);
+  if (dbPackage) {
+    const removed = new Set(
+      dbPackage.moved
+        .filter((file) => !file.hasReExport)
+        .map((file) => `${dbPackage.ownerDir}/${file.from}`)
+    );
+    plan.files = plan.files.filter((file) => !removed.has(file));
+    plan.files.push(...listDbPackageFiles(dbPackage));
+    for (const script of Object.keys(dbPackage.scripts)) {
+      if (script.startsWith("db:")) {
+        plan.scripts[script] = runInApp(
+          config.packageManager,
+          DB_PACKAGE_DIR,
+          script
+        );
+      }
+    }
   }
 
   if (config.installDeps)

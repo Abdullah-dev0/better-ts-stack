@@ -1,3 +1,9 @@
+{{#if useDocker}}
+{{#if isMonorepoApp}}
+import path from "node:path";
+
+{{/if}}
+{{/if}}
 import type { NextConfig } from "next";
 
 {{#if (or useDocker useProxy)}}
@@ -5,6 +11,11 @@ const nextConfig: NextConfig = {
 {{#if useDocker}}
   // Standalone output is what the Docker image runs (node server.js)
   output: "standalone",
+{{#if isMonorepoApp}}
+  // Traced from the monorepo root, so the image gets what the app uses from
+  // the workspace; the server lands in .next/standalone/apps/web
+  outputFileTracingRoot: path.join(__dirname, "../.."),
+{{/if}}
 {{/if}}
 {{#if useProxy}}
   // Requests to /api/* that no route here answers go to the api. Rewrites are

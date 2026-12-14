@@ -1,0 +1,65 @@
+# Run from the monorepo root: docker compose up -d --build
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+{{#if hasApiUrlArg}}
+      args:
+        # Next.js writes the api's address into its rewrites at build time
+        API_URL: http://api:{{apiPort}}
+{{/if}}
+    ports:
+      - "{{webPort}}:{{webPort}}"
+    env_file:
+      - apps/web/.env
+    environment:
+      - NODE_ENV=production
+{{#if hasApi}}
+      # Inside Docker the api is the "api" service, not localhost
+      - API_URL=http://api:{{apiPort}}
+{{/if}}
+{{#if isWebOwner}}
+{{> docker-db-env}}
+{{/if}}
+{{#if (or hasApi webDatabase)}}
+    depends_on:
+{{#if hasApi}}
+      api:
+        condition: service_healthy
+{{/if}}
+{{#if webDatabase}}
+      db:
+        condition: service_healthy
+{{/if}}
+{{/if}}
+    restart: unless-stopped
+{{#if hasApi}}
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "{{apiPort}}:{{apiPort}}"
+    env_file:
+      - apps/api/.env
+    environment:
+      - NODE_ENV=production
+{{#if isWebOwner}}
+{{#if useAuth}}
+      # The api asks the web app for each session, as the "web" service
+      - AUTH_URL=http://web:{{webPort}}
+{{/if}}
+{{/if}}
+{{#unless isWebOwner}}
+{{> docker-db-env}}
+{{#unless (eq database 'none')}}
+    depends_on:
+      db:
+        condition: service_healthy
+{{/unless}}
+{{/unless}}
+    restart: unless-stopped
+{{/if}}
+{{> docker-db}}

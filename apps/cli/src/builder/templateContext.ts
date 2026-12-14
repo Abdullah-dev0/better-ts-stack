@@ -99,6 +99,8 @@ export function buildTemplateContext(config: ProjectConfig): TemplateContext {
     useRemoteAuth: config.useAuth && !duties.isOwner,
     hasSessionClient: duties.servesSessions,
     isMonorepoApi: duties.isApi,
+    isMonorepoApp: Boolean(config.app),
+    hasDbPackage: Boolean(config.app?.hasDbPackage),
     docker: DOCKER_COMMANDS[config.packageManager],
     ciBuildEnv: getCiBuildEnv(config),
     helpers: {

@@ -17,7 +17,8 @@ export function selectModules(config: ProjectConfig) {
   // shared
   if (config.database !== "none")
     modules.push(`${config.database}/${framework}`);
-  if (config.useDocker) modules.push("docker");
+  // A monorepo app's Dockerfile is written with the root files
+  if (config.useDocker && !config.app) modules.push("docker");
   // Full-stack auth and AI chat come in two halves: the pages (auth-ui,
   // ai-page) and the server side (auth, ai). In a monorepo the server side
   // runs in one app (the owner); the other app asks it for sessions

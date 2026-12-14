@@ -1,6 +1,11 @@
 // Prompts built on @clack/core, which handles the keyboard while the render
 // functions below draw each state
-import { ConfirmPrompt, SelectPrompt, TextPrompt } from "@clack/core";
+import {
+  ConfirmPrompt,
+  MultiSelectPrompt,
+  SelectPrompt,
+  TextPrompt,
+} from "@clack/core";
 
 import { bold, dim, inverse, lime, red } from "./theme";
 
@@ -93,4 +98,38 @@ export function confirm(options: {
       return `${question(message)}\n  ${choice("Yes", this.value === true)}   ${choice("No", this.value === false)}\n`;
     },
   }).prompt() as Promise<boolean | symbol>;
+}
+
+export function multiselect<T>(options: {
+  message: string;
+  options: SelectOption<T>[];
+}): Promise<T[] | symbol> {
+  const { message } = options;
+
+  return new MultiSelectPrompt({
+    options: options.options,
+    required: true,
+    render() {
+      const selected = this.options.filter((option) =>
+        (this.value ?? []).includes(option.value)
+      );
+      if (this.state === "submit")
+        return answered(message, selected.map((o) => o.label).join(", "));
+      if (this.state === "cancel") return cancelled(message);
+
+      const rows = this.options.map((option, index) => {
+        const box = (this.value ?? []).includes(option.value)
+          ? lime("■")
+          : dim("□");
+        const hint = option.hint ? `  ${dim(option.hint)}` : "";
+        return index === this.cursor
+          ? `  ${lime("›")} ${box} ${option.label}${hint}`
+          : `    ${box} ${dim(option.label)}`;
+      });
+      const error =
+        this.state === "error" ? `\n  ${red("Select at least one")}` : "";
+
+      return `${question(message)}\n${rows.join("\n")}${error}\n`;
+    },
+  }).prompt() as Promise<T[] | symbol>;
 }

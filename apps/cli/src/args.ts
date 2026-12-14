@@ -2,6 +2,9 @@
 import { parseArgs } from "node:util";
 
 import {
+  AddModule,
+  addModuleOptions,
+  AddRequest,
   aiOptions,
   AiSdk,
   ApiFramework,
@@ -36,6 +39,8 @@ const PACKAGE_MANAGERS: PackageManager[] = packageManagerOptions.map(
 );
 
 export const HELP_TEXT = `Usage: better-ts-stack [project-path] [options]
+       better-ts-stack add [module...] [options]   (see add --help)
+       better-ts-stack upgrade [options]           (see upgrade --help)
 
 Options left out are asked interactively, unless --yes is given.
 
@@ -71,7 +76,94 @@ Examples:
   better-ts-stack my-app --monorepo --framework nextjs --api express --database prisma --auth --yes
 `;
 
+const ADD_MODULES: AddModule[] = addModuleOptions.map((option) => option.value);
+
+export const ADD_HELP_TEXT = `Usage: better-ts-stack add [module...] [options]
+
+Adds modules to an Express, NestJS, Next.js, or TanStack Start project. It
+creates the new files and adds the new dependencies, scripts, and .env keys.
+A file that is already there is replaced only when you say so (--yes: yes).
+
+In a project made with better-ts-stack (betterTsStack in package.json), files
+you have not changed are updated, and changes to files you edited go to
+better-ts-stack-add.patch. In any other project, your own files are kept and
+better-ts-stack-add.md says how to wire the modules into them.
+
+Modules: ${ADD_MODULES.join(" | ")}
+Modules left out are asked interactively, unless --yes is given.
+
+  --ai <name>             ${AI_SDKS.filter((sdk) => sdk !== "none").join(" | ")}: the SDK of the AI chat
+  --payments <name>       ${PAYMENTS.filter((provider) => provider !== "none").join(" | ")} (adds auth too)
+  --database <name>       ${DATABASES.filter((name) => name !== "none").join(" | ")}: the database,
+                          added with auth and payments when the project
+                          has none
+  --cwd <path>            The project (default: the current directory)
+  --overwrite             Replace files you edited and your app's own files
+                          with ours, instead of a patch or a guide
+  --install, --no-install Install dependencies (with --yes: when node_modules
+                          exists)
+  -y, --yes               Skip confirmation
+  --dry-run               List the changes without writing anything
+  -h, --help              Show this help
+
+Examples:
+  better-ts-stack add auth
+  better-ts-stack add docker ci --yes
+  better-ts-stack add ai --ai vercel --cwd my-app
+  better-ts-stack add auth --database prisma --yes
+`;
+
+export const UPGRADE_HELP_TEXT = `Usage: better-ts-stack upgrade [options]
+
+Brings a project made with an older better-ts-stack up to this version's
+templates. It makes the project as the old version made it and as this one
+makes it, and merges the difference into your files: files you did not change
+are updated, your edits are kept and merged, and where you and the new version
+changed the same lines the file gets git conflict markers. When conflicts are
+left, better-ts-stack-upgrade.md says how to finish, for you or your coding
+agent.
+
+The project needs a git repository with no uncommitted changes. The result is
+committed on a new branch, better-ts-stack/upgrade-<version>, so going back is
+switching branches. Then it installs and runs type:check and build.
+
+  --cwd <path>            The project (default: the current directory)
+  --overwrite             Replace files you edited with ours instead of
+                          merging
+  --no-branch             Stay on the current branch, and do not commit
+  --no-verify             Do not install, type-check, and build at the end
+  --install, --no-install Install dependencies (default: with the check)
+  -y, --yes               Skip confirmation
+  --dry-run               List the changes without writing anything
+  -h, --help              Show this help
+
+Examples:
+  npx better-ts-stack@latest upgrade
+  npx better-ts-stack@latest upgrade --dry-run
+`;
+
+export interface UpgradeArgs {
+  cwd?: string;
+  overwrite: boolean;
+  // Work on a new branch and commit there
+  useBranch: boolean;
+  // Install, type-check, and build at the end
+  verify: boolean;
+  installDeps?: boolean;
+}
+
+export interface AddArgs {
+  request: AddRequest;
+  cwd?: string;
+  overwrite: boolean;
+  installDeps?: boolean;
+}
+
 export interface CliArgs {
+  // Set when the command is "add"
+  add?: AddArgs;
+  // Set when the command is "upgrade"
+  upgrade?: UpgradeArgs;
   projectPath?: string;
   choices: Partial<StackChoices>;
   yes: boolean;
@@ -95,7 +187,119 @@ function parseChoice<T extends string>(
   return value as T;
 }
 
+// better-ts-stack add [module...]: the flags of the add command
+function parseAddArgs(argv: string[]): CliArgs {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      allowNegative: true,
+      options: {
+        ai: { type: "string" },
+        payments: { type: "string" },
+        database: { type: "string" },
+        cwd: { type: "string" },
+        overwrite: { type: "boolean" },
+        install: { type: "boolean" },
+        yes: { type: "boolean", short: "y" },
+        "dry-run": { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+      },
+    });
+  } catch (error) {
+    throw buildError(error, "INVALID_ARGUMENT");
+  }
+  const { values, positionals } = parsed;
+
+  for (const name of positionals) {
+    if (!ADD_MODULES.includes(name as AddModule)) {
+      throw buildError(
+        `"${name}" cannot be added. Use one of: ${ADD_MODULES.join(", ")}`,
+        "INVALID_ARGUMENT"
+      );
+    }
+  }
+  const modules = new Set(positionals as AddModule[]);
+  // --ai and --payments name the variant, and add the module on their own
+  const ai = parseChoice(
+    "ai",
+    values.ai,
+    AI_SDKS.filter((sdk) => sdk !== "none")
+  );
+  const payments = parseChoice(
+    "payments",
+    values.payments,
+    PAYMENTS.filter((provider) => provider !== "none")
+  );
+  const database = parseChoice(
+    "database",
+    values.database,
+    DATABASES.filter((name) => name !== "none")
+  );
+  if (ai) modules.add("ai");
+  if (payments) modules.add("payments");
+  if (database) modules.add("database");
+
+  return {
+    add: {
+      request: { modules: [...modules], ai, payments, database },
+      cwd: values.cwd,
+      overwrite: values.overwrite ?? false,
+      installDeps: values.install,
+    },
+    choices: {},
+    yes: values.yes ?? false,
+    dryRun: values["dry-run"] ?? false,
+    help: values.help ?? false,
+    version: false,
+  };
+}
+
+// better-ts-stack upgrade: the flags of the upgrade command
+function parseUpgradeArgs(argv: string[]): CliArgs {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: false,
+      allowNegative: true,
+      options: {
+        cwd: { type: "string" },
+        overwrite: { type: "boolean" },
+        branch: { type: "boolean" },
+        verify: { type: "boolean" },
+        install: { type: "boolean" },
+        yes: { type: "boolean", short: "y" },
+        "dry-run": { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+      },
+    });
+  } catch (error) {
+    throw buildError(error, "INVALID_ARGUMENT");
+  }
+  const { values } = parsed;
+  return {
+    upgrade: {
+      cwd: values.cwd,
+      overwrite: values.overwrite ?? false,
+      useBranch: values.branch ?? true,
+      verify: values.verify ?? true,
+      installDeps: values.install,
+    },
+    choices: {},
+    yes: values.yes ?? false,
+    dryRun: values["dry-run"] ?? false,
+    help: values.help ?? false,
+    version: false,
+  };
+}
+
 export function parseCliArgs(argv: string[]): CliArgs {
+  // A project named "add" or "upgrade" is created with: better-ts-stack ./add
+  if (argv[0] === "add") return parseAddArgs(argv.slice(1));
+  if (argv[0] === "upgrade") return parseUpgradeArgs(argv.slice(1));
+
   let parsed;
   try {
     parsed = parseArgs({

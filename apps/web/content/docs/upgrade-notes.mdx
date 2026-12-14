@@ -3,6 +3,25 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.6.0
+
+Adds the `add` command, for modules you want after the project exists, in a project better-ts-stack made or any other, and the `upgrade` command, which brings a project made with an older version up to the current templates.
+
+### New
+
+- **`better-ts-stack upgrade`** merges the changes between the version that made your project and the current one into your files, keeps your edits, marks the lines you and we both changed, and commits the result on a branch of its own. When conflicts are left, `better-ts-stack-upgrade.md` tells your coding agent how to finish. See [Upgrading a project](/docs/usage#upgrading-a-project).
+
+- **`better-ts-stack add <module...>`** adds a database, auth, AI chat, payments, Docker, rate limiting, CI, `AGENTS.md`, or VS Code settings to an Express, NestJS, Next.js, or TanStack Start project. In a project better-ts-stack made, files you have not changed are updated and changes to files you edited go to a patch. In any other project, the new files are created and how to wire them into your own files goes to a guide. See [Adding modules later](/docs/usage#adding-modules-later).
+
+### Changed in generated projects
+
+- **`packages/db` in monorepos.** The database schema, client, and models move out of the app that owns them into a workspace package, `@repo/db`, which both apps can import. The owner keeps its old database files as re-exports, and the root runs `db:generate`, `db:migrate`, `db:push`, and `db:studio`. `better-ts-stack upgrade` moves your schema edits and migrations there. See [Monorepo](/docs/modules/monorepo#database-package).
+- **Docker in monorepos.** `--docker` now works with `--monorepo`: each app gets a `Dockerfile` built from the root with `turbo prune`, and the root gets a `docker-compose.yml` that runs both apps and the database. `better-ts-stack add docker` adds them to an existing monorepo. See [Monorepo](/docs/modules/monorepo#docker).
+- **`AGENTS.md`** tells coding agents to follow `better-ts-stack-upgrade.md` first when it exists.
+- **The stack record moves into `package.json`**, as the `betterTsStack` key, so projects have no `better-ts-stack.json` in their root. `add` moves the file of a project from 2.2.0 to 2.5.x into `package.json` the first time you run it there.
+- **Express and NestJS** no longer list `eslint-config-prettier`, which nothing used, or ignore `templates` and `.hbs` files in ESLint and Prettier.
+- **Dependencies** move to their newest release in the same major version. `@tanstack/openai-base` stays pinned to 1.2.1.
+
 ## 2.5.2
 
 Makes monorepos work when you open the root folder in VS Code or a coding agent, fixes a setup step that failed in Windows PowerShell, and updates the dependencies of generated projects. Projects you already generated are not changed.

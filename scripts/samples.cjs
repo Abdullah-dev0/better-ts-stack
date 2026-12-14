@@ -26,6 +26,9 @@ const MONOREPO = [
   "ai",
   "payments",
   "useVscode",
+  "useDocker",
+  // Each database once in Docker, where packages/db is built into the image
+  "dockerDatabase",
 ];
 
 // Keys a case covers: each option value, or each pair of option values
@@ -42,7 +45,16 @@ function keysOf(config, dims, strength) {
 // Greedy cover: take the case with the most keys not yet covered, until none is left
 function cover(cases, dims, strength) {
   // The monorepo layout is a case field, not a config option
-  const keys = (c) => keysOf({ ...c.config, layout: c.layout }, dims, strength);
+  const keys = (c) =>
+    keysOf(
+      {
+        ...c.config,
+        layout: c.layout,
+        dockerDatabase: c.config.useDocker ? c.config.database : "no docker",
+      },
+      dims,
+      strength,
+    );
   const uncovered = new Set(cases.flatMap(keys));
   const chosen = [];
   while (uncovered.size > 0) {

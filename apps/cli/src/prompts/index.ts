@@ -3,6 +3,13 @@ import { confirm, info, text } from "../ui";
 import { validateProjectPath } from "../validators";
 import { ask } from "./stack";
 
+export {
+  askInstall,
+  askReplace,
+  collectAddRequest,
+  confirmAdd,
+  confirmNextToExisting,
+} from "./add";
 export { collectStackChoices, detectPackageManager, mustApiOwn } from "./stack";
 
 // Returns the project path from the command line, or asks for it

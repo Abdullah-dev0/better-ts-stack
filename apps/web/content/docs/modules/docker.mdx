@@ -5,7 +5,9 @@ description: Node.js 24 containers with Docker Compose v2
 
 The Docker option adds a `Dockerfile`, `docker-compose.yml`, and `.dockerignore`. You need Docker Desktop or Docker Engine with Compose v2 running.
 
-Docker is not available with [`--monorepo`](/docs/modules/monorepo) yet. Each app's Dockerfile installs from its own lockfile, which a workspace does not have.
+In a [monorepo](/docs/modules/monorepo#docker), each app gets a `Dockerfile` and the root gets one `docker-compose.yml` that runs both apps and the database.
+
+To add Docker to a project you already have, run `npx better-ts-stack add docker`. See [Adding modules later](/docs/usage#adding-modules-later).
 
 ## Build and run
 

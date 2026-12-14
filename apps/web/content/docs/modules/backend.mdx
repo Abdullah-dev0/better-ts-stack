@@ -183,6 +183,8 @@ If rate limiting is selected (`--rate-limit`), the build adds `src/middleware/ra
 
 A client over the limit gets `429 Too Many Requests`, and limited responses carry `RateLimit` headers. The limits are counted in memory, so each server instance counts separately. Payment webhooks are not counted, and neither are the session lookups a monorepo's web app makes. Behind a reverse proxy or load balancer, add `app.set("trust proxy", 1)` so the limit uses the real client IP.
 
+To add rate limiting to a project you already have, run `npx better-ts-stack add rate-limit`. See [Adding modules later](/docs/usage#adding-modules-later).
+
 ### + Docker module
 
 If Docker is selected, the build adds `Dockerfile`, `docker-compose.yml`, and `.dockerignore` plus four `docker:*` scripts.

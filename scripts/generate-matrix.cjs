@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
+const { existsSync } = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { build, planBuild } = require("../apps/cli/dist/builder");
@@ -178,10 +179,9 @@ async function main() {
                   assert(!files.some((file) => file.endsWith(".hbs")), name);
                   assert(files.includes(".gitignore"), name);
                   assert(files.includes("README.md"), name);
-                  const stack = JSON.parse(
-                    await fs.readFile(
-                      path.join(target, "better-ts-stack.json"),
-                    ),
+                  assert(!files.includes("better-ts-stack.json"), name);
+                  const { betterTsStack: stack } = JSON.parse(
+                    await fs.readFile(path.join(target, "package.json")),
                   );
                   assert.deepEqual(
                     [
@@ -202,7 +202,7 @@ async function main() {
                       payments,
                       useDocker,
                     ],
-                    `${name}: better-ts-stack.json`,
+                    `${name}: betterTsStack`,
                   );
                   assert.equal(
                     files.some((file) => file.endsWith("ci.yml")),
@@ -312,7 +312,10 @@ async function checkCliDefaults(root) {
       { cwd: dir, encoding: "utf8" },
     );
     assert.equal(r.status, 0, `--yes ${name} failed:\n${r.stdout}${r.stderr}`);
-    await fs.access(path.join(dir, name, "better-ts-stack.json"));
+    const manifest = JSON.parse(
+      await fs.readFile(path.join(dir, name, "package.json")),
+    );
+    assert(manifest.betterTsStack, `--yes ${name}: betterTsStack`);
   }
   // A wrong combination still fails with a message, not a crash
   const bad = spawnSync(
@@ -373,6 +376,21 @@ const MONOREPO_LAYOUTS = [
     database: "drizzle",
     payments: "stripe",
   },
+  // Mongoose in packages/db, owned by the api and by the web app
+  {
+    layout: "mongoapi",
+    api: true,
+    useAuth: true,
+    owner: "api",
+    database: "mongoose",
+  },
+  {
+    layout: "mongoweb",
+    api: true,
+    useAuth: true,
+    owner: "web",
+    database: "mongoose",
+  },
   {
     layout: "payweb",
     api: true,
@@ -399,8 +417,10 @@ async function generateMonorepos(root) {
         ];
         // Every other case has the root .vscode
         const useVscode = index % 2 === 0;
+        // Every other pair of cases runs in Docker
+        const useDocker = Math.floor(index / 2) % 2 === 0;
         index++;
-        const name = `mono-${framework}-${apiFramework}-${layout.layout}-ai-${ai}-${packageManager}${useVscode ? "-vscode" : ""}`;
+        const name = `mono-${framework}-${apiFramework}-${layout.layout}-ai-${ai}-${packageManager}${useVscode ? "-vscode" : ""}${useDocker ? "-docker" : ""}`;
         const target = path.join(root, name);
         const config = {
           projectName: name,
@@ -414,7 +434,7 @@ async function generateMonorepos(root) {
           ai,
           payments,
           useRateLimit: false,
-          useDocker: false,
+          useDocker,
           useCi: true,
           useAgents: true,
           useVscode,
@@ -426,18 +446,87 @@ async function generateMonorepos(root) {
         await assertPlanMatchesBuild(config, target);
         const files = await fs.readdir(target, { recursive: true });
         assert(!files.some((file) => file.endsWith(".hbs")), name);
-        const stack = JSON.parse(
-          await fs.readFile(path.join(target, "better-ts-stack.json")),
-        );
-        assert.deepEqual(
-          [stack.monorepo, stack.framework, stack.api, stack.owner],
-          [true, framework, apiFramework, owner],
-          `${name}: better-ts-stack.json`,
-        );
         const manifest = JSON.parse(
           await fs.readFile(path.join(target, "package.json")),
         );
+        const stack = manifest.betterTsStack;
+        assert.deepEqual(
+          [stack.monorepo, stack.framework, stack.api, stack.owner],
+          [true, framework, apiFramework, owner],
+          `${name}: betterTsStack`,
+        );
         assert.equal(manifest.scripts.build, "turbo run build", name);
+        // The database code lives in packages/db, except for Mongoose in
+        // NestJS, whose schemas belong to its Mongoose module
+        const ownerFramework = owner === "api" ? apiFramework : framework;
+        const hasDbPackage =
+          database !== "none" &&
+          !(database === "mongoose" && ownerFramework === "nestjs");
+        assert.equal(
+          existsSync(path.join(target, "packages/db/package.json")),
+          hasDbPackage,
+          `${name}: packages/db`,
+        );
+        if (hasDbPackage) {
+          const ownerDir = owner === "api" ? "apps/api" : "apps/web";
+          const ownerManifest = JSON.parse(
+            await fs.readFile(path.join(target, ownerDir, "package.json")),
+          );
+          assert(ownerManifest.dependencies["@repo/db"], `${name}: @repo/db`);
+          assert(
+            !Object.values(ownerManifest.scripts).some((script) =>
+              /\bprisma\b|drizzle-kit/.test(script),
+            ),
+            `${name}: database scripts left in ${ownerDir}`,
+          );
+          for (const file of [
+            "prisma/schema.prisma",
+            "prisma.config.ts",
+            "drizzle.config.ts",
+          ]) {
+            assert(
+              !existsSync(path.join(target, ownerDir, file)),
+              `${name}: ${file}`,
+            );
+          }
+          const turbo = JSON.parse(
+            await fs.readFile(path.join(target, "turbo.json")),
+          );
+          assert.deepEqual(turbo.tasks.build.dependsOn, ["^build"], name);
+        }
+        // Docker: a Dockerfile in each app, built from the root, and one
+        // Compose file at the root
+        const appDirs = apiFramework === "none" ? ["web"] : ["web", "api"];
+        for (const file of [
+          "docker-compose.yml",
+          ".dockerignore",
+          ...appDirs.map((app) => `apps/${app}/Dockerfile`),
+        ]) {
+          assert.equal(
+            existsSync(path.join(target, file)),
+            useDocker,
+            `${name}: ${file}`,
+          );
+        }
+        for (const app of appDirs) {
+          assert(
+            !existsSync(path.join(target, "apps", app, "docker-compose.yml")),
+            `${name}: no Compose file in apps/${app}`,
+          );
+        }
+        assert.equal(
+          manifest.scripts["docker:up"],
+          useDocker ? "docker compose up -d --build" : undefined,
+          name,
+        );
+        if (useDocker) {
+          const compose = await fs.readFile(
+            path.join(target, "docker-compose.yml"),
+            "utf8",
+          );
+          assert.equal(compose.includes("  api:"), apiFramework !== "none");
+          assert.equal(compose.includes("  db:"), database !== "none", name);
+        }
         assert(manifest.packageManager.startsWith(`${packageManager}@`), name);
         // VS Code opens the root: one .vscode there, with the workspace
         // TypeScript it points to installed at the root
@@ -502,9 +591,12 @@ async function generateMonorepos(root) {
         );
         for (const app of apps) {
           const appFiles = await fs.readdir(path.join(target, app));
-          // One workspace file and one stack file, at the root
+          // One workspace file and one stack record, at the root
           assert(!appFiles.includes("pnpm-workspace.yaml"), `${name}: ${app}`);
-          assert(!appFiles.includes("better-ts-stack.json"), `${name}: ${app}`);
+          const appManifest = JSON.parse(
+            await fs.readFile(path.join(target, app, "package.json")),
+          );
+          assert(!appManifest.betterTsStack, `${name}: ${app} record`);
         }
         // The owner holds the database and auth; the web app forwards /api/*
         // only when there is an api
@@ -514,7 +606,7 @@ async function generateMonorepos(root) {
           const isOwner = app === ownerDir;
           if (database !== "none") {
             assert.equal(
-              /^DATABASE_URL=/m.test(env),
+              /^(DATABASE_URL|MONGODB_URI)=/m.test(env),
               isOwner,
               `${name}: ${app}`,
             );

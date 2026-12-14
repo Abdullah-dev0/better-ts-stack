@@ -362,8 +362,6 @@ export function StackBuilder({
   if (!canUseAuth(choices)) disabledReasons.auth = "Requires a database";
   if (!canUseRateLimit(choices))
     disabledReasons["rate-limit"] = "Requires Express or NestJS";
-  if (choices.monorepo)
-    disabledReasons.docker = "Not available for monorepos yet";
 
   return (
     <>

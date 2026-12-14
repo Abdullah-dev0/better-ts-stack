@@ -2,7 +2,13 @@ import fs from "fs-extra";
 import path from "node:path";
 import { cwd } from "node:process";
 
-import { HELP_TEXT, parseCliArgs } from "./args";
+import { runAdd } from "./add";
+import {
+  ADD_HELP_TEXT,
+  HELP_TEXT,
+  parseCliArgs,
+  UPGRADE_HELP_TEXT,
+} from "./args";
 import { build, planBuild } from "./builder";
 import {
   collectProjectPath,
@@ -27,6 +33,7 @@ import {
   showSummary,
   success,
 } from "./ui";
+import { runUpgrade } from "./upgrade";
 import { validateDirectoryEmpty } from "./validators";
 
 // Main entry point for the CLI tool
@@ -34,7 +41,9 @@ async function main(): Promise<void> {
   const args = parseCliArgs(process.argv.slice(2));
 
   if (args.help) {
-    console.log(HELP_TEXT);
+    console.log(
+      args.add ? ADD_HELP_TEXT : args.upgrade ? UPGRADE_HELP_TEXT : HELP_TEXT
+    );
     return;
   }
 
@@ -48,6 +57,15 @@ async function main(): Promise<void> {
   }
 
   showBanner(version, !args.yes);
+
+  if (args.add) {
+    await runAdd(args.add, args.yes, args.dryRun);
+    return;
+  }
+  if (args.upgrade) {
+    await runUpgrade(args.upgrade, args.yes, args.dryRun);
+    return;
+  }
 
   const projectPath = await collectProjectPath(args.projectPath, args.yes);
   const targetDir = path.resolve(cwd(), projectPath);

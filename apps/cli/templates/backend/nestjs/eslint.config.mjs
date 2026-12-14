@@ -11,8 +11,6 @@ export default tseslint.config(
     ignores: [
       "dist",
       "node_modules",
-      "templates/**/*",
-      "bin/**/*",
       "src/generated/**",
     ],
   },

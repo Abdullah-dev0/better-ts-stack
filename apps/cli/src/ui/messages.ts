@@ -2,6 +2,7 @@
 import path from "node:path";
 import { cwd } from "node:process";
 
+import type { AddPlan } from "../add/planner";
 import { BuildPlan, DEFAULT_PORT, ProjectConfig } from "../types";
 import { amber, bold, dim, lavender, lime, pink, red } from "./theme";
 
@@ -120,15 +121,93 @@ export function showPlan(plan: BuildPlan) {
   showSection("Commands", plan.commands.map(lime));
 }
 
+// Shows how the add command changes the project's files
+export function showAddPlan(plan: AddPlan) {
+  showSection("Create", plan.created.map(lime));
+  showSection("Update (unchanged by you)", plan.updated);
+  showSection(
+    "Add entries to",
+    plan.merged.map((file) => {
+      const keys = plan.envKeys[file];
+      return keys ? `${file}  ${dim(keys.join(", "))}` : file;
+    })
+  );
+  showSection(
+    `Edited by you: changes go to ${plan.patchFile ?? "a patch"}`,
+    plan.patched.map(amber)
+  );
+  showSection("Add to the end of", plan.appended);
+  showSection(
+    `Your own files: how to wire the modules in goes to ${plan.guideFile ?? "a guide"}`,
+    plan.guided.map(amber)
+  );
+  showSection(
+    "Already there: asks before replacing",
+    plan.asks.map((ask) => amber(ask.file))
+  );
+  showSection("Merged with your edits", plan.mergedEdits.map(lime));
+  showSection(
+    "Move, with your edits",
+    plan.moved.map(({ from, to }) => `${from} ${dim("→")} ${to}`)
+  );
+  showSection(
+    "Conflicts: you and we changed the same lines (marked in the file)",
+    plan.conflicted.map(red)
+  );
+  showSection("Replace with ours (--overwrite)", plan.replaced.map(red));
+  showSection(
+    "Delete",
+    plan.removed
+      .filter((file) => !plan.moved.some((move) => move.from === file))
+      .map((file) =>
+        file === "better-ts-stack.json"
+          ? `${file}  ${dim("its record moves into package.json (betterTsStack)")}`
+          : `${file}  ${dim("no longer in the templates")}`
+      )
+  );
+  showSection("New major versions: check their release notes", plan.majorBumps);
+  showSection(
+    "Leave alone",
+    plan.skipped.map(({ file, reason }) => `${file}  ${dim(reason)}`)
+  );
+  showSection(
+    "Kept your value (the new stack changes it too)",
+    plan.conflicts.map(amber)
+  );
+}
+
+// The code fixes upgrade ran on the user's files, and those that failed
+export function showFixes(
+  applied: { version: string; name: string; files: string[] }[],
+  failed: { version: string; name: string; error: string }[]
+) {
+  showSection(
+    "Code fixes in your files",
+    applied.flatMap(({ version, name, files }) =>
+      files.length === 0
+        ? [`${version} ${name}  ${dim("nothing to change")}`]
+        : files.map((file) => `${file}  ${dim(`${version} ${name}`)}`)
+    )
+  );
+  showSection(
+    "Code fixes that failed: nothing was changed, see the guide",
+    failed.map(
+      ({ version, name, error }) =>
+        `${red(`${version} ${name}`)}  ${dim(error)}`
+    )
+  );
+}
+
 // Shows the numbered next steps, with the commands to run highlighted
-export function showNextSteps(steps: string[]) {
+export function showNextSteps(steps: string[], showUrl = true) {
   write();
   write(`  ${amber(bold("Next steps"))}`);
   steps.forEach((step, index) => {
-    const isCommand = /^(cd|npm|pnpm|bun|docker) /.test(step);
+    const isCommand = /^(cd|npm|pnpm|bun|docker|git) /.test(step);
     write(`  ${dim(`${index + 1}.`)} ${isCommand ? lime(step) : step}`);
   });
   write();
+  if (!showUrl) return;
   write(`  ${dim(`Your app will run at http://localhost:${DEFAULT_PORT}`)}`);
   write();
 }

@@ -63,7 +63,7 @@ With `--yes`, the defaults are Express, no database, no auth, no AI chat, no rat
 
 `--auth` with `nextjs` or `tanstack` needs a database, because Better Auth stores users and sessions. Without one the CLI stops with an error.
 
-With `--monorepo`, `--framework` is the web app (`nextjs` or `tanstack`) and `--api` is the api, or `none` for the web app on its own. `--owner` picks the app that runs auth and holds the database and the AI chat route. `--docker` is not available yet. See [Monorepo](/docs/modules/monorepo).
+With `--monorepo`, `--framework` is the web app (`nextjs` or `tanstack`) and `--api` is the api, or `none` for the web app on its own. `--owner` picks the app that runs auth and holds the database and the AI chat route. With `--docker`, each app gets a Dockerfile and the root a Compose file that runs them. See [Monorepo](/docs/modules/monorepo).
 
 `--yes` requires a project path.
 
@@ -85,7 +85,61 @@ No files are written, nothing is installed, and no repository is initialized.
 
 Without an interactive terminal (in CI or when input is piped) the CLI cannot ask questions. Pass `--yes`, or give every option as a flag. Otherwise it stops with an error and a non-zero exit code.
 
+## Adding modules later
+
+`better-ts-stack add` adds modules to a project you already generated: `database`, `auth`, `ai`, `payments`, `docker`, `rate-limit`, `ci`, `agents`, and `vscode`. It reads the `betterTsStack` record in `package.json` (in a monorepo, from the root or any app folder), so it uses the same templates and rules as a new project. Projects from 2.2.0 to 2.5.x keep it in `better-ts-stack.json`, which `add` moves into `package.json`.
+
+```bash
+npx better-ts-stack add auth
+npx better-ts-stack add docker ci --yes
+npx better-ts-stack add ai --ai vercel --cwd my-app
+npx better-ts-stack add auth payments --payments stripe --dry-run
+npx better-ts-stack add auth --database prisma --yes
+```
+
+It never overwrites your work:
+
+- New files are created.
+- Files you have not changed since they were generated are updated.
+- `package.json` and `.env` files only get the missing dependencies, scripts, and keys. Values you set stay.
+- Changes to files you edited go to `better-ts-stack-add.patch`. Review it, run `git apply better-ts-stack-add.patch`, then delete it.
+- A new file whose name is already taken is asked about: replace it with ours, or keep yours. `--yes` replaces it.
+
+Leave out the modules to pick them from a list. `--ai`, `--payments`, and `--database` choose the SDK, the provider, and the database library, and add the module on their own. `--install` installs the new dependencies; with `--yes` they are installed when `node_modules` exists. `--dry-run` lists the changes without writing anything.
+
+### Projects better-ts-stack did not create
+
+`add` also works in any Express, NestJS, Next.js, or TanStack Start project. It reads the framework, the database library (Prisma, Drizzle, or Mongoose), the package manager, the import alias, and where the code lives (`src/app` or `app`) from the project, and warns when the project already has its own auth, AI, payments, or rate limiting. Ours goes next to it.
+
+- The module's files are created, and the files they import that the project lacks, such as `env.ts`.
+- `package.json` and `.env` get the module's packages, scripts, and keys. A Prisma schema gets the new models at the end.
+- Your own files, such as the app's entry, layout, header, or page, are never changed. How the module wires itself into them goes to `better-ts-stack-add.md`, with the change our template makes. Follow it, then delete it.
+- `--overwrite` replaces your files with ours as well, including the app's own. Use it only on a project you can reset with Git.
+
+In a monorepo, run it in the app's folder with `--cwd`. Auth and payments store users through Prisma, Drizzle, or Mongoose, so a project on TypeORM, Sequelize, Kysely, MikroORM, or Knex can add every other module.
+
+Auth in Next.js or TanStack Start and payments store users in a database. When the project has none, `add` asks for one (PostgreSQL with Prisma or Drizzle, or MongoDB with Mongoose) and adds it in the same run; with `--yes`, name it with `--database`. In a monorepo it goes in `packages/db` (`@repo/db`), wired to the app that owns users and data. Payments bring auth with them.
+
 ---
+
+## Upgrading a project
+
+`better-ts-stack upgrade` brings a project made with an older version up to the current templates, without losing what you wrote. Run it in the project (in a monorepo, at the root or in an app folder):
+
+```bash
+npx better-ts-stack@latest upgrade
+npx better-ts-stack@latest upgrade --dry-run
+```
+
+It makes the project twice, as the old version made it (`npx better-ts-stack@<that version>`) and as the new one makes it, and merges the difference into your files:
+
+- Files you have not changed are updated, and files the new version no longer has are deleted.
+- Files you edited are merged with `git merge-file`: your edits stay. Where you and the new version changed the same lines, the file gets git conflict markers, and `better-ts-stack-upgrade.md` says how to finish. Ask your coding agent to "finish the better-ts-stack upgrade": the generated `AGENTS.md` points it at that file. The CLI itself calls no AI.
+- `package.json` gets the new versions of the dependencies you did not change, and lists the new major versions. `.env` files only get new keys.
+- Files you deleted stay deleted, and files of your own are never looked at.
+- When a release renames something your own files import, a code fix shipped with it renames it in your files too.
+
+The project needs a git repository with no uncommitted changes. The result is committed on a new branch, `better-ts-stack/upgrade-<version>`, so going back is switching branches; `--no-branch` stays on the current branch and does not commit. Then it installs and runs `type:check` and `build`; `--no-verify` skips that. `--overwrite` replaces the files you edited instead of merging them. Projects made before 2.2.0 have no record of their version and cannot be upgraded.
 
 ## Prompt flow
 
@@ -273,7 +327,7 @@ $ Add Docker?
     Yes   › No
 ```
 
-If yes, three files are added: `Dockerfile`, `docker-compose.yml`, and `.dockerignore`. With a database, Compose also runs PostgreSQL or MongoDB. See [Docker](/docs/modules/docker). Not asked for a monorepo yet.
+If yes, three files are added: `Dockerfile`, `docker-compose.yml`, and `.dockerignore`. With a database, Compose also runs PostgreSQL or MongoDB. See [Docker](/docs/modules/docker). In a monorepo, each app gets a `Dockerfile` and the root holds `docker-compose.yml` and `.dockerignore`.
 
 </Step>
 

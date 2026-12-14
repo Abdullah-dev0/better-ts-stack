@@ -199,8 +199,6 @@ export function normalizeChoices(choices: StackChoices): StackChoices {
     apiFramework: monorepo
       ? choices.apiFramework
       : DEFAULT_CHOICES.apiFramework,
-    // Docker is not available for monorepos yet
-    useDocker: choices.useDocker && !monorepo,
   };
   const normalized: StackChoices = {
     ...base,
@@ -267,15 +265,10 @@ export interface ProjectFile {
 }
 
 // Files the builder writes itself instead of copying them from a module
-const GENERATED_FILES = [
-  "package.json",
-  ".env",
-  ".env.example",
-  "README.md",
-];
+const GENERATED_FILES = ["package.json", ".env", ".env.example", "README.md"];
 
 // A monorepo has these at its root only, not in each app
-const ROOT_ONLY_FILES = ["better-ts-stack.json", "pnpm-workspace.yaml"];
+const ROOT_ONLY_FILES = ["pnpm-workspace.yaml"];
 
 // One app of the project: the whole project, or apps/web or apps/api
 interface AppChoices extends Omit<StackChoices, "framework"> {
@@ -321,7 +314,6 @@ function listAppFiles(app: AppChoices): Map<string, FileSource> {
   // Later modules overwrite files of earlier ones, so each path is listed once
   const files = new Map<string, FileSource>();
   for (const file of GENERATED_FILES) files.set(file, "base");
-  files.set("better-ts-stack.json", "base");
   if (app.packageManager === "pnpm") files.set("pnpm-workspace.yaml", "base");
   // The CLI writes TanStack Start's route tree for the routes the project has
   if (app.framework === "tanstack") files.set("src/routeTree.gen.ts", "base");
@@ -337,6 +329,7 @@ function listAppFiles(app: AppChoices): Map<string, FileSource> {
 // planMonorepo() in buildPlanner.ts
 function listMonorepoFiles(choices: StackChoices): Map<string, FileSource> {
   const isWebOwner = !hasApiApp(choices) || choices.owner === "web";
+  // Each app's Dockerfile is written with the root files, not the module
   const shared = { ...choices, useDocker: false, useCi: false };
   const apps: [string, AppChoices][] = [
     [
@@ -368,6 +361,11 @@ function listMonorepoFiles(choices: StackChoices): Map<string, FileSource> {
   if (choices.packageManager === "pnpm")
     files.set("pnpm-workspace.yaml", "monorepo");
   if (choices.useCi) files.set(".github/workflows/ci.yml", "ci");
+  // One Compose file at the root runs both apps, each built from its Dockerfile
+  if (choices.useDocker) {
+    files.set("docker-compose.yml", "docker");
+    files.set(".dockerignore", "docker");
+  }
   // VS Code and agents opened at the root read these, next to each app's own
   if (choices.useVscode) {
     files.set(".vscode/settings.json", "vscode");
@@ -377,21 +375,87 @@ function listMonorepoFiles(choices: StackChoices): Map<string, FileSource> {
     files.set("AGENTS.md", "agents");
     files.set("CLAUDE.md", "agents");
   }
-  for (const [dir, app] of apps)
+  for (const [dir, app] of apps) {
     for (const [file, source] of listAppFiles(app))
-      if (!ROOT_ONLY_FILES.includes(file))
-        files.set(`${dir}/${file}`, source);
+      if (!ROOT_ONLY_FILES.includes(file)) files.set(`${dir}/${file}`, source);
+    if (choices.useDocker) files.set(`${dir}/Dockerfile`, "docker");
+  }
+  // The owner's database files move into packages/db. Files with a re-export
+  // stay at their old path, re-exporting the package
+  const ownerDir = isWebOwner ? "apps/web" : "apps/api";
+  // An api owns only when there is one
+  const ownerFramework = (
+    isWebOwner ? choices.framework : choices.apiFramework
+  ) as Framework;
+  const moved =
+    choices.database === "none"
+      ? []
+      : listDbMoves(choices.database, ownerFramework);
+  if (moved.length > 0) {
+    for (const [from, to, hasReExport] of moved) {
+      if (!hasReExport) files.delete(`${ownerDir}/${from}`);
+      files.set(`packages/db/${to}`, "database");
+    }
+    for (const file of [
+      "src/index.ts",
+      "package.json",
+      "tsconfig.json",
+      ".gitignore",
+    ])
+      files.set(`packages/db/${file}`, "database");
+  }
   return files;
 }
 
+// Mirrors movedFiles() in apps/cli/src/builder/dbPackage.ts: [from the owner
+// app, to packages/db, keeps a re-export at the old path]
+function listDbMoves(
+  database: Exclude<Database, "none">,
+  framework: Framework
+): [string, string, boolean][] {
+  const lib = { express: "src/lib", tanstack: "src/lib", nextjs: "lib" }[
+    framework as "express" | "tanstack" | "nextjs"
+  ] as string | undefined;
+  if (database === "prisma")
+    return [
+      ["prisma/schema.prisma", "prisma/schema.prisma", false],
+      ["prisma.config.ts", "prisma.config.ts", false],
+      ...(lib
+        ? [
+            [`${lib}/prisma.ts`, "src/client.ts", true] as [
+              string,
+              string,
+              boolean,
+            ],
+          ]
+        : []),
+    ];
+  if (database === "drizzle")
+    return [
+      ["drizzle.config.ts", "drizzle.config.ts", false],
+      [
+        lib ? `${lib}/schema.ts` : "src/database/schema.ts",
+        "src/schema.ts",
+        true,
+      ],
+      ...(lib
+        ? [[`${lib}/db.ts`, "src/client.ts", true] as [string, string, boolean]]
+        : []),
+    ];
+  // Mongoose in NestJS is its own module, with schemas made by decorators
+  if (!lib) return [];
+  return [
+    [`${lib}/db.ts`, "src/client.ts", true],
+    [
+      `${framework === "nextjs" ? "models" : "src/models"}/User.ts`,
+      "src/models/User.ts",
+      true,
+    ],
+  ];
+}
+
 // The files a monorepo has at its root, next to apps/
-const ROOT_FILES = [
-  "package.json",
-  "turbo.json",
-  ".gitignore",
-  "README.md",
-  "better-ts-stack.json",
-];
+const ROOT_FILES = ["package.json", "turbo.json", ".gitignore", "README.md"];
 
 export function listProjectFiles(choices: StackChoices): ProjectFile[] {
   const files = choices.monorepo
@@ -664,6 +728,6 @@ export function countMatrixCases(): number {
     }
   }
   // shortcut: mirrors MONOREPO_LAYOUTS by hand (two web frameworks, each alone
-  // and in six layouts with Express or NestJS); update it with that list
-  return count + 2 * (1 + 6 * 2);
+  // and in eight layouts with Express or NestJS); update it with that list
+  return count + 2 * (1 + 8 * 2);
 }

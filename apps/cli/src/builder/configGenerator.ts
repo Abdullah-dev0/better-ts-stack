@@ -188,19 +188,28 @@ export async function generatePnpmWorkspace(
 // Variables that get a random value in .env instead of the module's default
 export const GENERATED_SECRETS = ["BETTER_AUTH_SECRET"];
 
-// Name of the file that records how a project was generated
-export const STACK_FILE = "better-ts-stack.json";
+// The version of the running CLI
+export async function getCliVersion(): Promise<string> {
+  const { version } = (await fs.readJson(
+    path.join(__dirname, "../../package.json")
+  )) as { version: string };
+  return version;
+}
 
-// Records the stack choices, so later commands (such as adding a module to the
-// project) know what the project was generated with
-export async function generateStackFile(
+// The package.json key that records how a project was generated
+export const STACK_KEY = "betterTsStack";
+// The file that held the record in projects from 2.2.0 to 2.5.x
+export const LEGACY_STACK_FILE = "better-ts-stack.json";
+
+// Records the stack choices at the end of package.json, so later commands
+// (such as adding a module to the project) know what the project was
+// generated with
+export async function writeStackRecord(
   targetDir: string,
   config: ProjectConfig
 ): Promise<void> {
   try {
-    const { version } = (await fs.readJson(
-      path.join(__dirname, "../../package.json")
-    )) as { version: string };
+    const version = await getCliVersion();
     const stack = {
       cliVersion: version,
       framework: config.framework,
@@ -220,16 +229,19 @@ export async function generateStackFile(
       agents: config.useAgents,
       vscode: config.useVscode,
     };
+    const file = path.join(targetDir, "package.json");
+    const packageJson = (await fs.readJson(file)) as Record<string, unknown>;
+    packageJson[STACK_KEY] = stack;
     await fs.writeFile(
-      path.join(targetDir, STACK_FILE),
-      JSON.stringify(stack, null, 2) + "\n",
+      file,
+      JSON.stringify(packageJson, null, 2) + "\n",
       "utf-8"
     );
   } catch (error) {
     throw buildError(
       error,
-      "STACK_FILE_ERROR",
-      `Failed to write ${STACK_FILE}`
+      "STACK_RECORD_ERROR",
+      `Failed to write ${STACK_KEY} in package.json`
     );
   }
 }

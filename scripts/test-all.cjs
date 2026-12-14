@@ -26,6 +26,11 @@ if (!skipDocker && spawnSync("docker", ["info"], { stdio: "ignore" }).status) {
 const matrixRoot = path.join(os.tmpdir(), `bts-${Date.now()}`);
 const matrixFile = path.join(matrixRoot, "matrix.json");
 const steps = [["generate", `npm run test:templates -- "${matrixRoot}"`]];
+steps.push(["add command", `node scripts/test-add.cjs "${matrixFile}"`]);
+steps.push([
+  "upgrade command",
+  `node scripts/test-upgrade.cjs "${matrixFile}"`,
+]);
 for (const framework of FRAMEWORKS) {
   steps.push([
     `${framework}: install, build, type-check, lint`,

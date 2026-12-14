@@ -45,8 +45,3 @@ yarn-error.log*
 # OS
 .DS_Store
 Thumbs.db
-
-# Templates (do not format generated/scaffold content)
-templates
-**/templates/**
-*.hbs

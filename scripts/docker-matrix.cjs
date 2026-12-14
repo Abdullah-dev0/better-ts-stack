@@ -214,9 +214,12 @@ async function main() {
   const setupLog = path.join(matrix.root, "docker-setup.log");
   run(setupLog, "docker", ["network", "create", NETWORK]);
 
+  // A monorepo has a Dockerfile per app and a Compose file at its root, which
+  // check-monorepo.cjs builds and runs
   for (const c of matrix.cases.filter(
     (c) =>
       c.config.framework === framework &&
+      !c.config.monorepo &&
       c.config.useDocker &&
       inScope(c, filter),
   )) {

@@ -3,6 +3,19 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.6.2
+
+Updates the dependencies of generated projects, including four new major versions. Projects you already generated are not changed; `better-ts-stack upgrade` brings the new versions into them.
+
+### Changed in generated projects
+
+- **New major versions:** `helmet` 9 (needs Node 22 or newer), `dotenv` 18, `@hookform/resolvers` 7, and `@trivago/prettier-plugin-sort-imports` 7. None of them needed a change to the generated code or config.
+- **Dependencies** move to their newest release in the same major version, among them NestJS 12.7, Next.js 16.5.2, Vite 8.4.4, the Vercel AI SDK 7.1.6, Mongoose 9.13.6, typescript-eslint 8.76, and Turborepo 2.11.15. `@tanstack/openai-base` stays pinned to 1.2.1.
+
+### For contributors
+
+- `npm run deps:update` has a `HELD` list in `scripts/update-deps.cjs`: packages on it are never changed and are printed with the reason on every run. `@tanstack/openai-base` is on it until `@tanstack/ai` 1.14.0 is on npm.
+
 ## 2.6.1
 
 Fixes the build of TanStack Start monorepos where the web app owns a Mongoose database.

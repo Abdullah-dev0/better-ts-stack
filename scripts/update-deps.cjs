@@ -9,7 +9,7 @@
  * Covers every config.json under apps/cli/templates and the Turborepo version
  * in apps/cli/src/builder/monorepoApps.ts. Stable versions stay on stable
  * releases; a prerelease (such as nitro's -rc) moves to the newest one of the
- * same kind.
+ * same kind. Packages in HELD are never changed.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -23,6 +23,13 @@ const TURBO_FILE = path.join(ROOT, "apps/cli/src/builder/monorepoApps.ts");
 const TURBO_PATTERN = /(TURBO_VERSION = ")([^"]+)(")/;
 const DEPENDENCY_KEYS = ["dependencies", "devDependencies", "overrides"];
 const CONCURRENCY = 8;
+
+// Packages kept at their version on purpose, with the reason. They are listed
+// on every run and never changed; take one out once its reason is gone.
+const HELD = {
+  "@tanstack/openai-base":
+    "1.3.0 needs @tanstack/ai ^1.14.0, which is not on npm yet",
+};
 
 const isCheckOnly = process.argv.includes("--check");
 
@@ -132,10 +139,16 @@ async function main() {
   // old range -> new range, per package
   const updates = new Map();
   const majors = [];
+  const held = [];
   names.forEach((name, i) => {
     for (const range of ranges.get(name)) {
       const targets = pickTargets(range, versionLists[i]);
       if (!targets) continue;
+      if (HELD[name]) {
+        if (targets.next !== range || targets.newerMajor)
+          held.push(`${name.padEnd(40)} ${range.padEnd(22)} ${HELD[name]}`);
+        continue;
+      }
       if (targets.next !== range) {
         if (!updates.has(name)) updates.set(name, new Map());
         updates.get(name).set(range, targets.next);
@@ -162,6 +175,10 @@ async function main() {
   if (majors.length > 0)
     console.log(
       `\nNewer major on npm, not changed (upgrade by hand and test):\n  ${majors.join("\n  ")}`,
+    );
+  if (held.length > 0)
+    console.log(
+      `\nHeld on purpose, not changed (see HELD in this script):\n  ${held.join("\n  ")}`,
     );
   if (isCheckOnly || updates.size === 0) return;
 

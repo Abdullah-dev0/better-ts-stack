@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "prisma": "^7.10.1",
-    "dotenv": "^17.4.2"
+    "dotenv": "^18.0.10"
   },
   "scripts": {
     "prisma:generate": "prisma generate",
@@ -23,6 +23,6 @@
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",
-    "mysql2": "^3.26.6"
+    "mysql2": "^3.27.0"
   }
 }

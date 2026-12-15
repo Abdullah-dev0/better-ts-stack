@@ -6,7 +6,7 @@ export const WEB_PORT = 3000;
 export const API_PORT = 3001;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 
-export const TURBO_VERSION = "^2.11.14";
+export const TURBO_VERSION = "^2.11.15";
 
 // The root scripts of a monorepo with Docker
 export const DOCKER_SCRIPTS = {

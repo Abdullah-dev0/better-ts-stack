@@ -217,11 +217,14 @@ export async function generateDbPackage(
   if (!pkg || config.database === "none") return;
   const ownerDir = path.join(targetDir, pkg.ownerDir);
   const packageDir = path.join(targetDir, DB_PACKAGE_DIR);
+  // The TanStack Mongoose client loads .env itself, so the package needs dotenv
+  let importsDotenv = false;
 
   for (const file of pkg.moved) {
     const source = path.join(ownerDir, file.from);
     // Some templates have Windows line endings in a Windows checkout
     const content = (await fs.readFile(source, "utf-8")).replace(/\r\n/g, "\n");
+    importsDotenv ||= /from "dotenv|import "dotenv/.test(content);
     await fs.outputFile(
       path.join(packageDir, file.to),
       rewriteMovedFile(file, content, pkg)
@@ -280,7 +283,11 @@ export async function generateDbPackage(
           .map((name) => [name, versions[name]])
       )
     );
-  const { dependencies, dev } = PACKAGES[config.database];
+  const { dev } = PACKAGES[config.database];
+  const dependencies = [...PACKAGES[config.database].dependencies];
+  if (importsDotenv && !dependencies.includes("dotenv")) {
+    dependencies.push("dotenv");
+  }
   await fs.writeFile(
     path.join(packageDir, "package.json"),
     JSON.stringify(

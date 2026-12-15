@@ -3,6 +3,14 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.6.1
+
+Fixes the build of TanStack Start monorepos where the web app owns a Mongoose database.
+
+### Fixed
+
+- **`packages/db` with TanStack Start and Mongoose** imports `dotenv`, which its `package.json` did not list, so `build` failed with pnpm, which does not let a package use another package's dependencies. `@repo/db` now lists `dotenv`. To fix a project you already generated, run `better-ts-stack upgrade`, or add `dotenv` to `packages/db/package.json` and install again.
+
 ## 2.6.0
 
 Adds the `add` command, for modules you want after the project exists, in a project better-ts-stack made or any other, and the `upgrade` command, which brings a project made with an older version up to the current templates.

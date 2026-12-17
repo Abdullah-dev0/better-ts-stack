@@ -3,6 +3,33 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.6.3
+
+Fixes TanStack AI projects, which stopped building after a TanStack release on December 16, a crash when generating some monorepos, and a security issue in `upgrade`, along with smaller fixes found in a review of the CLI and its templates.
+
+### Fixed
+
+- **TanStack AI** projects failed to build or start: `@tanstack/ai-openai` 1.5.0 needs `@tanstack/openai-base` 1.4.0, and the override from 2.5.2 forced 1.2.1. Projects now use `@tanstack/ai` 1.15, `@tanstack/ai-openai` 1.5, and `@tanstack/ai-react` 1.5, with no override. To fix a project you already generated, run `better-ts-stack upgrade`, or remove `@tanstack/openai-base` from `overrides` in `package.json` (with pnpm, in `pnpm-workspace.yaml`) and install again.
+- **`--monorepo --api nestjs --database prisma --owner api`** stopped with `ENOENT` while writing `packages/db/src/index.ts`. It now generates the project.
+- **`upgrade` ran the `cliVersion` from the project's `package.json` through a shell**, even with `--dry-run`, so a crafted version could run a command. `add` and `upgrade` now accept only a version such as `2.6.2` there.
+- **An interrupted `add` or `upgrade`** wrote the stack record before the other files, so running it again said there was nothing to do. The record is now written last, and `upgrade` says how to set aside the changes of a run that stopped.
+- `add` and `upgrade` read a `package.json` that starts with a byte order mark, as Windows PowerShell 5.1 writes it, keep its indentation, and print a readable message when the `betterTsStack` record is invalid. `upgrade` quotes paths with spaces in its next steps, and with `--no-branch` it no longer suggests a `git switch` that undoes nothing.
+- The CLI prints errors to stderr, rejects project names Windows reserves for devices (`con`, `nul`, `com1`, ...), and explains that `--owner` needs `--monorepo`.
+
+### Changed in generated projects
+
+- **Express and NestJS with auth** allow the session cookie from the origins listed in `CORS_ORIGIN`, as the docs said they did. With `CORS_ORIGIN=*`, browsers on other origins use the bearer token.
+- **Express and NestJS with Mongoose** accept a `MONGODB_URI` that lists several hosts, as replica sets do.
+- **CI in pnpm monorepos** installs the pnpm version the root `package.json` names; `pnpm/action-setup` failed when its own version differed.
+- A package that one module needs at runtime and another only as a dev dependency is listed once, as a dependency (`dotenv` in TanStack Start with Prisma and auth).
+- In a monorepo, the `AGENTS.md` of the app that owns the database points to `packages/db/src/generated/` for the Prisma client.
+- The badge component uses `ring-3`, the canonical Tailwind class.
+
+### For contributors
+
+- The `HELD` list in `scripts/update-deps.cjs` is empty.
+- The matrix has a monorepo layout with Prisma owned by the api (694 combinations), and the smoke checks start Express and NestJS with a listed `CORS_ORIGIN` and check that the session cookie is allowed.
+
 ## 2.6.2
 
 Updates the dependencies of generated projects, including four new major versions. Projects you already generated are not changed; `better-ts-stack upgrade` brings the new versions into them.

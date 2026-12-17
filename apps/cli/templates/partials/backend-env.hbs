@@ -19,7 +19,10 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
 {{/if}}
 {{#if (eq database 'mongoose')}}
-  MONGODB_URI: z.url(),
+  // Not z.url(): replica sets list several hosts, which a URL cannot hold
+  MONGODB_URI: z
+    .string()
+    .regex(/^mongodb(\+srv)?:\/\//, "MONGODB_URI must start with mongodb:// or mongodb+srv://"),
 {{/if}}
 {{#if useAuth}}
   BETTER_AUTH_SECRET: z

@@ -34,7 +34,8 @@ function hasRateLimitHeaders(response) {
 }
 
 // Each check returns [label, expected, actual]
-async function backendChecks(useAuth, useRateLimit) {
+// listedOrigin: an origin the server was started with in CORS_ORIGIN
+async function backendChecks(useAuth, useRateLimit, listedOrigin) {
   const health = await request("/health");
   const checks = [
     ["GET /health", 200, health.status],
@@ -56,6 +57,21 @@ async function backendChecks(useAuth, useRateLimit) {
       },
       body,
     });
+  // A browser app on a listed origin may send the session cookie
+  if (listedOrigin) {
+    const preflight = await request("/api/auth/get-session", {
+      method: "OPTIONS",
+      headers: {
+        origin: listedOrigin,
+        "access-control-request-method": "GET",
+      },
+    });
+    checks.push([
+      "CORS allows cookies from a listed origin",
+      "true",
+      preflight.headers.get("access-control-allow-credentials"),
+    ]);
+  }
   const bearer = (token) => ({ authorization: `Bearer ${token}` });
   const user = { email: "Smoke@Test.dev", password: "pw123456", name: "Smoke" };
 

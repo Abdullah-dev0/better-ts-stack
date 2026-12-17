@@ -212,8 +212,11 @@ export async function listFiles(dir: string): Promise<string[]> {
 
 async function readText(file: string): Promise<string | undefined> {
   if (!(await fs.pathExists(file))) return undefined;
-  // Git may check files out with CRLF on Windows; generated files use LF
-  return (await fs.readFile(file, "utf-8")).replace(/\r\n/g, "\n");
+  // Git may check files out with CRLF on Windows; generated files use LF.
+  // Some Windows editors start the file with a byte order mark
+  return (await fs.readFile(file, "utf-8"))
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n");
 }
 
 // One file's diff in the form git apply reads
@@ -509,12 +512,25 @@ export async function applyAdd(
   for (const ask of plan.asks) {
     if (replace.includes(ask.file)) writes.set(ask.file, ask.content);
   }
-  for (const [file, content] of writes) {
+  // The stack record in package.json says what the project has, so the
+  // manifests go last: a run stopped by an error leaves the old record, and
+  // running the command again finishes the job
+  const isManifest = (file: string) => path.basename(file) === "package.json";
+  const ordered = [...writes].sort(
+    ([a], [b]) =>
+      Number(isManifest(a)) - Number(isManifest(b)) ||
+      Number(a === "package.json") - Number(b === "package.json")
+  );
+  const write = async ([file, content]: [string, string]) => {
     const target = path.join(projectDir, file);
     await fs.ensureDir(path.dirname(target));
     await fs.writeFile(target, content, "utf-8");
+  };
+  for (const entry of ordered.filter(([file]) => !isManifest(file))) {
+    await write(entry);
   }
   for (const file of plan.removed) {
+    if (file === LEGACY_STACK_FILE) continue;
     await fs.remove(path.join(projectDir, file));
     // Folders left empty go too, such as the old migrations folder
     let dir = path.dirname(path.join(projectDir, file));
@@ -525,6 +541,13 @@ export async function applyAdd(
       await fs.remove(dir);
       dir = path.dirname(dir);
     }
+  }
+  for (const entry of ordered.filter(([file]) => isManifest(file))) {
+    await write(entry);
+  }
+  // The old record file goes once package.json holds the record
+  if (plan.removed.includes(LEGACY_STACK_FILE)) {
+    await fs.remove(path.join(projectDir, LEGACY_STACK_FILE));
   }
 }
 

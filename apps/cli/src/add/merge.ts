@@ -61,6 +61,11 @@ export interface PackageJsonMerge {
   hasNewDependencies: boolean;
 }
 
+// The indent of the user's JSON, so a merge does not re-indent all of it
+function indentOf(text: string): string {
+  return /^([ \t]+)"/m.exec(text)?.[1] ?? "  ";
+}
+
 // cliVersion: the version the project was generated with, which its record
 // keeps
 export function mergePackageJson(
@@ -113,7 +118,7 @@ export function mergePackageJson(
   return {
     content: isEqual(merged, userJson)
       ? user
-      : JSON.stringify(merged, null, 2) + "\n",
+      : JSON.stringify(merged, null, indentOf(user)) + "\n",
     conflicts,
     hasNewDependencies,
   };
@@ -185,7 +190,7 @@ export function addPackageEntries(
   return {
     content: isEqual(result, userJson)
       ? user
-      : JSON.stringify(result, null, 2) + "\n",
+      : JSON.stringify(result, null, indentOf(user)) + "\n",
     conflicts,
     hasNewDependencies,
     addedOverrides,

@@ -190,14 +190,22 @@ export async function runUpgrade(
     }
   }
 
-  await applyAdd(project.dir, plan, replace);
-  // After the template changes and before the check: the user's own files
-  const { applied, failed } = await runFixes(
-    project.dir,
-    fixes,
-    ourFiles,
-    false
-  );
+  const undo = args.useBranch
+    ? `git stash --include-untracked, then git switch ${original || "-"} and git branch -D ${branch}`
+    : "git stash --include-untracked";
+  let fixResult: Awaited<ReturnType<typeof runFixes>>;
+  try {
+    await applyAdd(project.dir, plan, replace);
+    // After the template changes and before the check: the user's own files
+    fixResult = await runFixes(project.dir, fixes, ourFiles, false);
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw buildError(
+      `${reason}\nThe upgrade stopped partway and nothing was committed. Set its changes aside with: ${undo}`,
+      "UPGRADE_ERROR"
+    );
+  }
+  const { applied, failed } = fixResult;
   showFixes(applied, failed);
   const guideFile = await writeUpgradeGuide(
     project.dir,
@@ -227,12 +235,17 @@ export async function runUpgrade(
     }
   }
 
-  const back = original
-    ? `git switch ${original}`
-    : "git switch - (the branch you were on)";
+  const back = !args.useBranch
+    ? "git stash --include-untracked (sets the upgrade's changes aside)"
+    : original
+      ? `git switch ${original}`
+      : "git switch - (the branch you were on)";
   const steps: string[] = [];
   if (project.dir !== cwd()) {
-    steps.push(`cd ${path.relative(cwd(), project.dir) || "."}`);
+    const relativeDir = path.relative(cwd(), project.dir) || ".";
+    steps.push(
+      /\s/.test(relativeDir) ? `cd "${relativeDir}"` : `cd ${relativeDir}`
+    );
   }
 
   if (guideFile) {

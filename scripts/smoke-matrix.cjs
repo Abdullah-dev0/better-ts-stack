@@ -15,10 +15,15 @@ const { inScope } = require("./samples.cjs");
 const matrix = JSON.parse(fs.readFileSync(process.argv[2]));
 const framework = readFramework(process.argv[3]);
 const filter = process.argv[4];
+// A browser app on another origin, which the backends are started to allow
+const LISTED_ORIGIN = "http://localhost:5173";
 
 function startServer(cwd, log) {
   const fd = fs.openSync(log, "a");
-  const { stop } = spawnTree("npm run start", cwd, fd, { PORT: String(PORT) });
+  const { stop } = spawnTree("npm run start", cwd, fd, {
+    PORT: String(PORT),
+    CORS_ORIGIN: LISTED_ORIGIN,
+  });
   return () => {
     stop();
     fs.closeSync(fd);
@@ -44,7 +49,11 @@ async function main() {
       await waitForServer(`http://localhost:${PORT}/`);
       checks =
         framework === "express" || framework === "nestjs"
-          ? await backendChecks(c.config.useAuth, c.config.useRateLimit)
+          ? await backendChecks(
+              c.config.useAuth,
+              c.config.useRateLimit,
+              LISTED_ORIGIN,
+            )
           : await fullstackChecks(c.config.useAuth, c.config.payments);
       checks.push(...(await aiChecks(c.config)));
     } catch (error) {

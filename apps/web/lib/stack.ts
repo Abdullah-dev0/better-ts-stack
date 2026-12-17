@@ -728,6 +728,6 @@ export function countMatrixCases(): number {
     }
   }
   // shortcut: mirrors MONOREPO_LAYOUTS by hand (two web frameworks, each alone
-  // and in eight layouts with Express or NestJS); update it with that list
-  return count + 2 * (1 + 8 * 2);
+  // and in nine layouts with Express or NestJS); update it with that list
+  return count + 2 * (1 + 9 * 2);
 }

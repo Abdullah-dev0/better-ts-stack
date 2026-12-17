@@ -257,7 +257,8 @@ export async function generateDbPackage(
   if (config.database === "prisma") {
     index.unshift('export * from "./generated/prisma/client.js";');
   }
-  await fs.writeFile(
+  // NestJS with Prisma moves nothing into src/, so the folder may not exist yet
+  await fs.outputFile(
     path.join(packageDir, "src/index.ts"),
     index.join("\n") + "\n"
   );

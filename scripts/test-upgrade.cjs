@@ -503,6 +503,26 @@ const SCENARIOS = {
         1,
         /no cliVersion/,
       ],
+      // The version reaches npx through a shell: nothing but a version passes
+      [
+        "shell-version",
+        (json) =>
+          (json.betterTsStack.cliVersion = "0.0.1-x&echo injected>pwned.txt"),
+        1,
+        /cliVersion must be a version/,
+      ],
+      [
+        "number-version",
+        (json) => (json.betterTsStack.cliVersion = 2.5),
+        1,
+        /cliVersion must be a version/,
+      ],
+      [
+        "latest-version",
+        (json) => (json.betterTsStack.cliVersion = "latest"),
+        1,
+        /cliVersion must be a version/,
+      ],
       [
         "not-ours",
         (json) => delete json.betterTsStack,

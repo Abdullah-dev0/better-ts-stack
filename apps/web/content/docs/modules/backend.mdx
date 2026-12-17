@@ -145,7 +145,7 @@ PORT=3000
 CORS_ORIGIN=*
 ```
 
-`CORS_ORIGIN` sets which sites may call the API from a browser. `*` allows every origin. For production, list the origins of your frontends, separated by commas: `CORS_ORIGIN=https://app.example.com,https://admin.example.com`.
+`CORS_ORIGIN` sets which sites may call the API from a browser. `*` allows every origin. For production, list the origins of your frontends, separated by commas: `CORS_ORIGIN=https://app.example.com,https://admin.example.com`. With auth, listed origins may also send the session cookie.
 
 `NODE_ENV` is not written to `.env`. The `dev` script sets it to `development` and `start` sets it to `production` (through `cross-env`, so it works on Windows too).
 

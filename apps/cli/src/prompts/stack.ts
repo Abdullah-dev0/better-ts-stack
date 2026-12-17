@@ -181,6 +181,12 @@ export async function collectStackChoices(
       "INVALID_ARGUMENT"
     );
   }
+  if (!monorepo && preset.owner) {
+    throw buildError(
+      "--owner picks the app of a monorepo that owns users and data. Add --monorepo and --api",
+      "INVALID_ARGUMENT"
+    );
+  }
   const apiFramework = monorepo
     ? await ask(preset.apiFramework, () =>
         select<ApiFramework>({

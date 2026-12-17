@@ -86,12 +86,12 @@ async function main(): Promise<void> {
             : { apiFramework: undefined }),
           // Only a monorepo has an owner to pick; a lone Express or NestJS
           // app keeps auth in memory without a database
-          owner:
-            args.choices.monorepo &&
-            mustApiOwn(
-              args.choices.useAuth ?? false,
-              args.choices.database ?? "none"
-            )
+          owner: !args.choices.monorepo
+            ? undefined
+            : mustApiOwn(
+                  args.choices.useAuth ?? false,
+                  args.choices.database ?? "none"
+                )
               ? "api"
               : "web",
           ...args.choices,

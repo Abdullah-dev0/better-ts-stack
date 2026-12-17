@@ -261,6 +261,8 @@ export interface TemplateContext {
   docker: DockerCommands;
   // Variables the CI build step sets
   ciBuildEnv: { name: string; value: string }[];
+  // The root package.json names the package manager and its version
+  hasPackageManagerField?: boolean;
   helpers: {
     eq: (a: string, b: string) => boolean;
     // {{#if (or a b)}}

@@ -391,6 +391,14 @@ const MONOREPO_LAYOUTS = [
     owner: "web",
     database: "mongoose",
   },
+  // Prisma in packages/db, owned by the api (NestJS keeps its own provider)
+  {
+    layout: "prismaapi",
+    api: true,
+    useAuth: true,
+    owner: "api",
+    database: "prisma",
+  },
   {
     layout: "payweb",
     api: true,

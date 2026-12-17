@@ -183,7 +183,11 @@ Run type-check and lint, and fix every error they report. Run the build too when
 {{/if}}
 - Keep `.env` out of git. When you add an environment variable, add it to `.env.example` too{{#if (eq framework 'express')}}, and to `src/env.ts`{{/if}}{{#if (eq framework 'nestjs')}}, and to `src/env.ts`{{/if}}
 {{#if (eq database 'prisma')}}
+{{#if hasDbPackage}}
+- The Prisma client is generated into `packages/db/src/generated/` at the monorepo root. Never edit or commit it
+{{else}}
 - The Prisma client is generated into {{#if (eq framework 'express')}}`src/generated/`{{/if}}{{#if (eq framework 'nestjs')}}`src/generated/`{{/if}}{{#if (eq framework 'nextjs')}}`generated/`{{/if}}{{#if (eq framework 'tanstack')}}`generated/`{{/if}}. Never edit or commit it
+{{/if}}
 {{/if}}
 - Match the existing code style. ESLint settings are in `eslint.config.mjs`{{#if (eq framework 'express')}} and Prettier settings in `.prettierrc`{{/if}}{{#if (eq framework 'nestjs')}} and Prettier settings in `.prettierrc`{{/if}}
 {{#if (eq framework 'nextjs')}}

@@ -309,6 +309,8 @@ export async function generateMonorepoFiles(
       const context: TemplateContext = {
         ...buildTemplateContext({ ...config, useDocker: false }),
         ciBuildEnv: apps.flatMap((app) => getCiBuildEnv(app.config)),
+        // pnpm/action-setup fails when its version differs from this field
+        hasPackageManagerField: true,
       };
       await copyModuleFiles((await getModule("ci")).path, targetDir);
       await processTemplateFiles(path.join(targetDir, ".github"), context);

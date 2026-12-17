@@ -33,8 +33,13 @@ async function bootstrap(): Promise<void> {
 
   app.use(helmet());
 {{#if useAuth}}
-  // Browser clients read the bearer token from the set-auth-token header
-  app.enableCors({ origin: env.CORS_ORIGIN, exposedHeaders: ["set-auth-token"] });
+  // Browser clients read the bearer token from the set-auth-token header, and
+  // apps on the origins listed in CORS_ORIGIN may send the session cookie
+  app.enableCors({
+    origin: env.CORS_ORIGIN,
+    credentials: env.CORS_ORIGIN !== "*",
+    exposedHeaders: ["set-auth-token"],
+  });
 {{else}}
   app.enableCors({ origin: env.CORS_ORIGIN });
 {{/if}}

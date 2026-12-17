@@ -5,6 +5,7 @@ import fs from "fs-extra";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
+import { CLI_VERSION_PATTERN } from "../add/project";
 import { buildError, StackChoices } from "../types";
 
 // -1, 0, or 1 as version a is lower than, equal to, or higher than b
@@ -97,6 +98,13 @@ export async function makeBaseline(
     return path.resolve(ready);
   }
 
+  // The command runs through a shell: only a plain version may reach it
+  if (!CLI_VERSION_PATTERN.test(cliVersion)) {
+    throw buildError(
+      `Not a better-ts-stack version: ${JSON.stringify(cliVersion)}`,
+      "UPGRADE_ERROR"
+    );
+  }
   const name = folderName(projectName);
   const args = [
     "--yes",

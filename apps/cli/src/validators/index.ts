@@ -17,6 +17,10 @@ export const projectNameSchema = z
   .refine(
     (name) => name.length <= 214,
     "Project name must be 214 characters or less (npm package name limit)"
+  )
+  .refine(
+    (name) => !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(name),
+    "Project name cannot be a name Windows reserves for devices (con, prn, aux, nul, com1, lpt1, ...)"
   );
 
 // Checks if a project name follows npm naming conventions

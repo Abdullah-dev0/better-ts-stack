@@ -26,10 +26,7 @@ const CONCURRENCY = 8;
 
 // Packages kept at their version on purpose, with the reason. They are listed
 // on every run and never changed; take one out once its reason is gone.
-const HELD = {
-  "@tanstack/openai-base":
-    "1.3.0 needs @tanstack/ai ^1.14.0, which is not on npm yet",
-};
+const HELD = {};
 
 const isCheckOnly = process.argv.includes("--check");
 

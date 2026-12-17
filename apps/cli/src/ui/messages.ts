@@ -23,7 +23,9 @@ function write(line = "") {
 export const success = (message: string) => write(`${lime("✓")} ${message}`);
 export const info = (message: string) => write(dim(`· ${message}`));
 export const warn = (message: string) => write(`${amber("!")} ${message}`);
-export const error = (message: string) => write(`${red("×")} ${message}`);
+// Errors go to stderr, so scripts that read the output still see them
+export const error = (message: string) =>
+  process.stderr.write(`${red("×")} ${message}\n`);
 
 const WORDMARK_WIDTH = Math.max(...WORDMARK.map((line) => line.length));
 

@@ -99,12 +99,33 @@ async function findStackRecord(
   }
 }
 
+// A released version such as 2.6.2. upgrade passes it to npx through a shell,
+// so anything else in the record is refused
+export const CLI_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+function readCliVersion(record: unknown, where: string): string | undefined {
+  const value = (record as { cliVersion?: unknown } | null)?.cliVersion;
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !CLI_VERSION_PATTERN.test(value)) {
+    throw buildError(
+      `cliVersion must be a version such as 2.6.2, not ${JSON.stringify(value)}`,
+      "INVALID_PROJECT",
+      `Cannot read ${where}`
+    );
+  }
+  return value;
+}
+
 function readStackRecord(record: unknown, where: string): StackChoices {
   let stack;
   try {
     stack = stackRecordSchema.parse(record);
   } catch (error) {
-    throw buildError(error, "INVALID_PROJECT", `Cannot read ${where}`);
+    throw buildError(
+      error instanceof z.ZodError ? z.prettifyError(error) : error,
+      "INVALID_PROJECT",
+      `Cannot read ${where}`
+    );
   }
   return {
     framework: stack.framework,
@@ -224,8 +245,7 @@ export async function readProject(startDir: string): Promise<ExistingProject> {
         projectName: packageJson?.name ?? path.basename(dir),
         choices,
         isOurs: true,
-        cliVersion: (found.record as { cliVersion?: unknown }).cliVersion as
-          string | undefined,
+        cliVersion: readCliVersion(found.record, found.where),
         scan,
       };
     }

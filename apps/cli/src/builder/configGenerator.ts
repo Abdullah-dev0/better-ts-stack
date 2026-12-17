@@ -75,6 +75,11 @@ export function mergeConfigurations(
       processTemplateValues(module.envVars, context)
     );
   }
+  // A package one module needs at runtime and another only for tooling is a
+  // dependency, listed once
+  for (const name of Object.keys(merged.dependencies)) {
+    delete merged.devDependencies[name];
+  }
 
   return merged;
 }

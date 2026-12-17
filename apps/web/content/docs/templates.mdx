@@ -97,7 +97,7 @@ export default app;
 }
 ```
 
-> With **bun** as the package manager, `dev` becomes `bun --watch src/index.ts`.
+> With **bun** as the package manager, `dev` becomes `cross-env NODE_ENV=development bun --watch src/index.ts`.
 
 ---
 
@@ -115,7 +115,8 @@ Selecting **Full-stack** generates one application at the project root, with no 
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "type:check": "tsc --noEmit"
   }
 }
 ```

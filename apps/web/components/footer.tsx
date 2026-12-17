@@ -1,28 +1,25 @@
 import Link from "next/link";
 
-import { CopyButton } from "@/components/home/copy-button";
+import { CommandLine } from "@/components/home/command-line";
 import { Pane } from "@/components/home/pane";
 import { FOOTER_LINKS } from "@/lib/constants";
 
-const COMMAND = "npx better-ts-stack";
-
 export function Footer() {
   return (
-    <Pane label="exit" index="05" className="border-border border-b">
-      <div className="grid gap-8 px-5 py-8 sm:px-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <div>
-          <p className="text-foreground mb-4 text-2xl font-medium sm:text-3xl">
-            ready when you are<span className="text-tui-amber">_</span>
+    <Pane id="exit" label="exit" index="05" className="pt-6 pb-20">
+      <div className="border-border bg-card shadow-hard grid gap-8 border px-5 py-8 sm:px-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <div className="min-w-0">
+          <p className="text-foreground mb-5 text-2xl font-medium sm:text-3xl">
+            ready when you are
+            <span className="tui-cursor text-tui-amber" aria-hidden>
+              _
+            </span>
           </p>
-          <div className="border-border bg-card flex max-w-md items-center gap-3 border py-2 pr-2 pl-3">
-            <code className="min-w-0 flex-1 truncate text-sm">
-              <span className="text-tui-lime select-none" aria-hidden>
-                ${" "}
-              </span>
-              {COMMAND}
-            </code>
-            <CopyButton text={COMMAND} />
-          </div>
+          <CommandLine
+            args="better-ts-stack@latest"
+            size="lg"
+            className="max-w-md"
+          />
         </div>
 
         <div className="space-y-3 md:text-right">

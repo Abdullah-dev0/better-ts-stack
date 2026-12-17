@@ -6,11 +6,28 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Menu, X } from "lucide-react";
+import { siNpm } from "simple-icons";
 
 import { Github } from "@/components/icons/github";
-import { GITHUB_URL, NAV_LINKS } from "@/lib/constants";
+import { GITHUB_URL, NAV_LINKS, NPM_URL } from "@/lib/constants";
 
 import { ThemeToggle } from "./theme-toggle";
+
+const BADGE_CLASS =
+  "border-border text-muted-foreground hover:text-foreground hover:border-muted-foreground focus-visible:ring-tui-amber inline-flex h-7 items-center gap-1.5 border px-2 text-[11px] tracking-[0.14em] uppercase transition-colors focus-visible:ring-1 focus-visible:outline-none";
+
+function NpmIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={siNpm.path} />
+    </svg>
+  );
+}
 
 const LINK_CLASS =
   "text-muted-foreground hover:text-foreground focus-visible:ring-tui-amber text-[11px] tracking-[0.14em] uppercase transition-colors focus-visible:ring-1 focus-visible:outline-none";
@@ -45,15 +62,26 @@ export const Navbar = () => {
           ))}
         </ul>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-2">
           <Link
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub repository"
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-tui-amber inline-flex h-9 w-9 items-center justify-center transition-colors focus-visible:ring-1 focus-visible:outline-none"
+            className={BADGE_CLASS}
           >
-            <Github className="h-4 w-4" />
+            <Github className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">github</span>
+          </Link>
+          <Link
+            href={NPM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="npm package"
+            className={BADGE_CLASS}
+          >
+            <NpmIcon className="text-tui-pink h-3.5 w-3.5" />
+            <span className="hidden sm:inline">npm</span>
           </Link>
           <ThemeToggle />
           <button

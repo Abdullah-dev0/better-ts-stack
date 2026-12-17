@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import {
   Ban,
   Bot,
-  CircleCheck,
   Code,
   CreditCard,
   Gauge,
@@ -35,6 +34,7 @@ import {
 } from "simple-icons";
 
 import { CopyButton } from "@/components/home/copy-button";
+import { isTyping } from "@/components/home/package-manager";
 import {
   AI_OPTIONS,
   API_OPTIONS,
@@ -185,6 +185,8 @@ const GROUPS = [
   { id: "package-manager", label: "package manager" },
 ] as const;
 
+const COPY_ID = "builder-copy";
+
 const LABEL_CLASS = "text-[11px] tracking-[0.14em] uppercase";
 const FOCUS_CLASS =
   "focus-visible:ring-tui-amber focus-visible:ring-1 focus-visible:outline-none";
@@ -241,9 +243,11 @@ function findLabel<T extends string>(
 export function StackBuilder({
   initialChoices = DEFAULT_CHOICES,
   initialProjectName = PROJECT_NAME,
+  version,
 }: {
   initialChoices?: StackChoices;
   initialProjectName?: string;
+  version?: React.ReactNode;
 }) {
   const [choices, setChoices] = useState<StackChoices>(initialChoices);
   const [nameInput, setNameInput] = useState(initialProjectName);
@@ -363,435 +367,522 @@ export function StackBuilder({
   if (!canUseRateLimit(choices))
     disabledReasons["rate-limit"] = "Requires Express or NestJS";
 
+  // The keys the status line lists: c copies, f flips the view, r rolls
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isTyping(event.target)) return;
+    if (event.key === "c") document.getElementById(COPY_ID)?.click();
+    else if (event.key === "f")
+      setView((current) => (current === "files" ? "configure" : "files"));
+    else if (event.key === "r") apply(randomChoices());
+    else return;
+    event.preventDefault();
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
+
   return (
     <>
-      <aside
-        aria-label="Your stack"
-        className="border-border flex min-w-0 flex-col border-b xl:overflow-y-auto xl:border-r xl:border-b-0"
-      >
-        <h1 className="sr-only">Stack builder</h1>
-
-        <div className="border-border border-b px-5 py-5">
-          <label>
-            <span
-              className={cn("text-muted-foreground mb-2 block", LABEL_CLASS)}
-            >
-              project name
-            </span>
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(event) => rename(event.target.value)}
-              spellCheck={false}
-              autoComplete="off"
-              autoCapitalize="none"
-              aria-invalid={!isNameValid}
-              aria-describedby={isNameValid ? undefined : "name-error"}
-              placeholder={PROJECT_NAME}
-              className="border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:border-tui-amber aria-invalid:border-destructive h-9 w-full border px-3 text-[13px] outline-none"
-            />
-          </label>
-          {!isNameValid && (
-            <p id="name-error" className="text-destructive mt-1.5 text-[11px]">
-              lowercase letters, numbers, and hyphens only; using {PROJECT_NAME}
-            </p>
-          )}
-        </div>
-
-        <div className="border-border border-b px-5 py-5">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <span className={cn("text-muted-foreground", LABEL_CLASS)}>
-              cli command
-            </span>
-            <CopyButton text={commandText} />
-          </div>
-          <p className="border-border bg-card border px-3 py-2.5 text-xs leading-5.5 wrap-break-word">
-            <span className="text-tui-lime mr-2 select-none" aria-hidden>
-              $
-            </span>
-            {command.map((part, i) => (
-              <span key={part}>
-                <CommandPart part={part} isFirst={i === 0} />
-                {i < command.length - 1 && " "}
-              </span>
-            ))}
-          </p>
-        </div>
-
-        <div className="border-border border-b px-5 py-5 xl:border-b-0">
-          <div
-            className={cn(
-              "text-muted-foreground mb-3 flex items-center justify-between gap-3",
-              LABEL_CLASS
-            )}
-          >
-            <span>selected stack</span>
-            <span className="tabular-nums" aria-live="polite">
-              {picks.length} picks
-            </span>
-          </div>
-          <ul className="flex flex-wrap gap-1.5">
-            {picks.map((pick) => {
-              const Icon = ICONS[pick.key];
-              return (
-                <li
-                  key={pick.key}
-                  className="border-border bg-card text-foreground flex items-center gap-1.5 border px-2 py-1 text-xs"
-                >
-                  <Icon className="text-tui-amber size-3.5" aria-hidden />
-                  {pick.label}
-                  {pick.onRemove && (
-                    <button
-                      type="button"
-                      onClick={pick.onRemove}
-                      aria-label={`Remove ${pick.label}`}
-                      className={cn(
-                        "text-muted-foreground hover:text-foreground -mr-1 p-0.5 transition-colors",
-                        FOCUS_CLASS
-                      )}
-                    >
-                      <X className="size-3" aria-hidden />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <div className="xl:border-border px-5 py-5 xl:mt-auto xl:border-t">
-          <span className={cn("text-muted-foreground mb-3 block", LABEL_CLASS)}>
-            presets
-          </span>
-          <div className="mb-5 grid grid-cols-2 gap-1.5">
-            {STACK_PRESETS.map((preset) => {
-              const isActive = matchesPreset(choices, preset);
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.description}
-                  aria-pressed={isActive}
-                  onClick={() =>
-                    apply({
-                      ...preset.choices,
-                      packageManager: choices.packageManager,
-                    })
-                  }
-                  className={cn(
-                    "truncate border px-2 py-1.5 text-left text-xs transition-colors",
-                    FOCUS_CLASS,
-                    isActive
-                      ? "border-tui-amber text-tui-amber"
-                      : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground"
-                  )}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span className={cn("text-muted-foreground mb-3 block", LABEL_CLASS)}>
-            actions
-          </span>
-          <div className="grid grid-cols-3 gap-1.5">
-            <ActionButton icon={Shuffle} onClick={() => apply(randomChoices())}>
-              random
-            </ActionButton>
-            <ActionButton icon={RotateCcw} onClick={reset}>
-              reset
-            </ActionButton>
-            <ActionButton icon={Share2} onClick={copyLink}>
-              {isLinkCopied ? "copied" : "share"}
-            </ActionButton>
-          </div>
-          <span className="sr-only" aria-live="polite">
-            {isLinkCopied ? "Link copied" : ""}
-          </span>
-        </div>
-      </aside>
-
-      <section
-        aria-label="Options"
-        className="flex min-w-0 flex-col xl:overflow-hidden"
-      >
-        <div className="border-border bg-background sticky top-12 z-30 shrink-0 border-b px-5 py-3 sm:px-6 xl:static">
-          <div
-            role="tablist"
-            aria-label="Builder view"
-            className={cn("flex gap-5", LABEL_CLASS)}
-          >
-            {(["configure", "files"] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                id={`tab-${tab}`}
-                aria-selected={view === tab}
-                aria-controls="builder-panel"
-                onClick={() => setView(tab)}
-                className={cn(
-                  "tracking-[0.14em] uppercase transition-colors",
-                  FOCUS_CLASS,
-                  view === tab
-                    ? "text-tui-amber"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span aria-hidden>&gt;_ </span>
-                {tab}
-                {tab === "files" && (
-                  <span className="tabular-nums"> ({files.length})</span>
-                )}
-              </button>
-            ))}
-          </div>
-          {view === "configure" && (
-            <nav
-              aria-label="Option groups"
-              className="mt-3 flex gap-1.5 overflow-x-auto"
-            >
-              {GROUPS.map((group) => (
-                <button
-                  key={group.id}
-                  type="button"
-                  onClick={() =>
-                    document
-                      .getElementById(group.id)
-                      ?.scrollIntoView({ block: "start" })
-                  }
-                  className={cn(
-                    "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground shrink-0 border px-2 py-1 text-[10px] tracking-[0.12em] uppercase transition-colors",
-                    FOCUS_CLASS
-                  )}
-                >
-                  <span className="text-tui-amber" aria-hidden>
-                    ▪{" "}
-                  </span>
-                  {group.label}
-                </button>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        <div
-          id="builder-panel"
-          role="tabpanel"
-          aria-labelledby={`tab-${view}`}
-          className="min-h-0 flex-1 scrollbar-thin px-5 pb-8 sm:px-6 xl:overflow-y-auto"
+      {/* The builder as one TUI app: a titled box, your stack on the left,
+          the options on the right, a status line below */}
+      <div className="border-border shadow-hard relative flex flex-col border-2 xl:h-full">
+        <p className="bg-background text-tui-amber absolute -top-2.5 left-5 z-40 px-2 text-xs leading-4 font-medium">
+          <span aria-hidden>╴</span>better-ts-stack builder{" "}
+          {version && <span className="text-tui-lavender">{version}</span>}
+          <span aria-hidden>╶</span>
+        </p>
+        <p
+          aria-hidden
+          className="bg-background text-muted-foreground absolute -top-2.5 right-6 z-40 hidden max-w-[40%] truncate px-2 text-xs leading-4 sm:block"
         >
-          {view === "configure" ? (
-            <>
-              <OptionGroup id="framework" label="framework">
-                {FRAMEWORK_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="framework"
-                    icon={ICONS[option.value]}
-                    label={option.label}
-                    description={option.description}
-                    badge={option.kind}
-                    isChecked={choices.framework === option.value}
-                    onChange={() => update({ framework: option.value })}
-                  />
-                ))}
-              </OptionGroup>
+          ╴~/code/{projectName}╶
+        </p>
 
-              <OptionGroup id="monorepo" label="monorepo">
-                <OptionCard
-                  type="radio"
-                  name="monorepo"
-                  icon={ICONS.none}
-                  label="One project"
-                  description="A single app"
-                  isChecked={!choices.monorepo}
-                  onChange={() => update({ monorepo: false })}
+        <div className="grid min-h-0 flex-1 xl:grid-cols-[22rem_minmax(0,1fr)] xl:*:min-h-0">
+          <aside
+            aria-label="Your stack"
+            className="border-border flex min-w-0 flex-col border-b-2 xl:overflow-y-auto xl:border-r-2 xl:border-b-0"
+          >
+            <h1 className="sr-only">Stack builder</h1>
+
+            <div className="border-border border-b px-5 py-5">
+              <label>
+                <span
+                  className={cn(
+                    "text-muted-foreground mb-2 block",
+                    LABEL_CLASS
+                  )}
+                >
+                  project name
+                </span>
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(event) => rename(event.target.value)}
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  aria-invalid={!isNameValid}
+                  aria-describedby={isNameValid ? undefined : "name-error"}
+                  placeholder={PROJECT_NAME}
+                  className="border-border bg-card text-foreground placeholder:text-muted-foreground/50 focus:border-tui-amber aria-invalid:border-destructive h-9 w-full border px-3 text-[13px] outline-none"
                 />
-                {API_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="monorepo"
-                    icon={
-                      option.value === "none"
-                        ? ICONS.monorepo
-                        : ICONS[option.value]
-                    }
-                    label={
-                      option.value === "none"
-                        ? "Monorepo, no api"
-                        : `Monorepo, ${option.label}`
-                    }
-                    description={
-                      option.value === "none"
-                        ? "A Turborepo with only apps/web"
-                        : `A Turborepo with apps/web and ${option.description}`
-                    }
-                    isChecked={
-                      choices.monorepo && choices.apiFramework === option.value
-                    }
-                    onChange={() => pickMonorepo(option.value)}
-                  />
-                ))}
-              </OptionGroup>
-
-              {choices.monorepo && choices.apiFramework !== "none" && (
-                <OptionGroup id="owner" label="owns users and data">
-                  {OWNER_OPTIONS.map((option) => (
-                    <OptionCard
-                      key={option.value}
-                      type="radio"
-                      name="owner"
-                      icon={
-                        option.value === "web"
-                          ? ICONS[choices.framework]
-                          : ICONS[choices.apiFramework as "express" | "nestjs"]
-                      }
-                      label={option.label}
-                      description={option.description}
-                      disabledReason={
-                        option.value === "web" && mustApiOwn(choices)
-                          ? "Auth in the web app needs a database"
-                          : undefined
-                      }
-                      isChecked={choices.owner === option.value}
-                      onChange={() => update({ owner: option.value })}
-                    />
-                  ))}
-                </OptionGroup>
+              </label>
+              {!isNameValid && (
+                <p
+                  id="name-error"
+                  className="text-destructive mt-1.5 text-[11px]"
+                >
+                  lowercase letters, numbers, and hyphens only; using{" "}
+                  {PROJECT_NAME}
+                </p>
               )}
+            </div>
 
-              <OptionGroup id="database" label="database">
-                {DATABASE_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="database"
-                    icon={ICONS[option.value]}
-                    label={option.label}
-                    description={option.description}
-                    isChecked={choices.database === option.value}
-                    onChange={() => update({ database: option.value })}
-                  />
+            <div className="border-border border-b px-5 py-5">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className={cn("text-muted-foreground", LABEL_CLASS)}>
+                  cli command
+                </span>
+                <CopyButton id={COPY_ID} text={commandText} />
+              </div>
+              <p className="border-border bg-card border px-3 py-2.5 text-xs leading-5.5 wrap-break-word">
+                <span className="text-tui-lime mr-2 select-none" aria-hidden>
+                  $
+                </span>
+                {command.map((part, i) => (
+                  <span key={part}>
+                    <CommandPart part={part} isFirst={i === 0} />
+                    {i < command.length - 1 && " "}
+                  </span>
                 ))}
-              </OptionGroup>
+              </p>
+            </div>
 
-              <OptionGroup id="ai" label="ai chat">
-                {AI_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="ai"
-                    icon={
-                      option.value === "none"
-                        ? ICONS.none
-                        : ICONS[`ai-${option.value}`]
-                    }
-                    label={option.label}
-                    description={option.description}
-                    isChecked={choices.ai === option.value}
-                    onChange={() => update({ ai: option.value })}
-                  />
-                ))}
-              </OptionGroup>
-
-              <OptionGroup id="payments" label="payments">
-                {PAYMENTS_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="payments"
-                    icon={ICONS[option.value]}
-                    label={option.label}
-                    description={option.description}
-                    disabledReason={
-                      option.value !== "none" && !canUsePayments(choices)
-                        ? "Requires auth and a database"
-                        : undefined
-                    }
-                    isChecked={choices.payments === option.value}
-                    onChange={() => update({ payments: option.value })}
-                  />
-                ))}
-              </OptionGroup>
-
-              <OptionGroup id="extras" label="extras">
-                {EXTRA_OPTIONS.map((extra) => (
-                  <OptionCard
-                    key={extra.id}
-                    type="checkbox"
-                    name={extra.id}
-                    icon={ICONS[extra.id]}
-                    label={extra.label}
-                    description={extra.description}
-                    badge={extra.id === "agents" ? "default" : undefined}
-                    disabledReason={disabledReasons[extra.id]}
-                    isChecked={choices[extra.field]}
-                    onChange={(isChecked) =>
-                      update({ [extra.field]: isChecked })
-                    }
-                  />
-                ))}
-              </OptionGroup>
-
-              <OptionGroup id="package-manager" label="package manager">
-                {PACKAGE_MANAGER_OPTIONS.map((option) => (
-                  <OptionCard
-                    key={option.value}
-                    type="radio"
-                    name="packageManager"
-                    icon={ICONS[option.value]}
-                    label={option.label}
-                    description={option.description}
-                    isChecked={choices.packageManager === option.value}
-                    onChange={() => update({ packageManager: option.value })}
-                  />
-                ))}
-              </OptionGroup>
-            </>
-          ) : (
-            <div className="pt-6">
+            <div className="border-border border-b px-5 py-5 xl:border-b-0">
               <div
                 className={cn(
-                  "mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5",
+                  "text-muted-foreground mb-3 flex items-center justify-between gap-3",
                   LABEL_CLASS
                 )}
               >
-                <span className="text-muted-foreground">{projectName}/</span>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                  {Object.entries(SOURCE_STYLES)
-                    .filter(([key]) => usedSources.has(key as FileSource))
-                    .map(([key, style]) => (
-                      <li key={key} className={style.text}>
-                        + {style.label}
-                      </li>
-                    ))}
-                </ul>
+                <span>selected stack</span>
+                <span className="tabular-nums" aria-live="polite">
+                  {picks.length} picks
+                </span>
               </div>
-              <ul
-                aria-label={`Files in ${projectName}`}
-                className="border-border bg-card border px-3 py-3 text-[13px] leading-6"
-              >
-                {tree.map((node) => (
-                  <TreeItem
-                    key={node.path}
-                    node={node}
-                    depth={0}
-                    addedPaths={addedPaths}
-                  />
-                ))}
+              <ul className="flex flex-wrap gap-1.5">
+                {picks.map((pick) => {
+                  const Icon = ICONS[pick.key];
+                  return (
+                    <li
+                      key={pick.key}
+                      className="border-border bg-card text-foreground flex items-center gap-1.5 border px-2 py-1 text-xs"
+                    >
+                      <Icon className="text-tui-amber size-3.5" aria-hidden />
+                      {pick.label}
+                      {pick.onRemove && (
+                        <button
+                          type="button"
+                          onClick={pick.onRemove}
+                          aria-label={`Remove ${pick.label}`}
+                          className={cn(
+                            "text-muted-foreground hover:text-foreground -mr-1 p-0.5 transition-colors",
+                            FOCUS_CLASS
+                          )}
+                        >
+                          <X className="size-3" aria-hidden />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
-              <p className="text-muted-foreground mt-4 text-[11px]">
-                same list as <span className="text-foreground">--dry-run</span>,
-                read from the CLI templates
-              </p>
             </div>
-          )}
+
+            <div className="xl:border-border px-5 py-5 xl:mt-auto xl:border-t">
+              <span
+                className={cn("text-muted-foreground mb-3 block", LABEL_CLASS)}
+              >
+                presets
+              </span>
+              <div className="mb-5 grid grid-cols-2 gap-1.5">
+                {STACK_PRESETS.map((preset) => {
+                  const isActive = matchesPreset(choices, preset);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.description}
+                      aria-pressed={isActive}
+                      onClick={() =>
+                        apply({
+                          ...preset.choices,
+                          packageManager: choices.packageManager,
+                        })
+                      }
+                      className={cn(
+                        "truncate border px-2 py-1.5 text-left text-xs transition-colors",
+                        FOCUS_CLASS,
+                        isActive
+                          ? "border-tui-amber text-tui-amber"
+                          : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span
+                className={cn("text-muted-foreground mb-3 block", LABEL_CLASS)}
+              >
+                actions
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                <ActionButton
+                  icon={Shuffle}
+                  onClick={() => apply(randomChoices())}
+                >
+                  random
+                </ActionButton>
+                <ActionButton icon={RotateCcw} onClick={reset}>
+                  reset
+                </ActionButton>
+                <ActionButton icon={Share2} onClick={copyLink}>
+                  {isLinkCopied ? "copied" : "share"}
+                </ActionButton>
+              </div>
+              <span className="sr-only" aria-live="polite">
+                {isLinkCopied ? "Link copied" : ""}
+              </span>
+            </div>
+          </aside>
+
+          <section
+            aria-label="Options"
+            className="flex min-w-0 flex-col xl:overflow-hidden"
+          >
+            <div className="border-border bg-background sticky top-12 z-30 shrink-0 border-b px-5 py-3 sm:px-6 xl:static">
+              <div
+                role="tablist"
+                aria-label="Builder view"
+                className={cn("flex gap-5", LABEL_CLASS)}
+              >
+                {(["configure", "files"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    id={`tab-${tab}`}
+                    aria-selected={view === tab}
+                    aria-controls="builder-panel"
+                    onClick={() => setView(tab)}
+                    className={cn(
+                      "tracking-[0.14em] uppercase transition-colors",
+                      FOCUS_CLASS,
+                      view === tab
+                        ? "text-tui-amber"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "text-tui-lime",
+                        view === tab ? "opacity-100" : "opacity-0"
+                      )}
+                    >
+                      ›{" "}
+                    </span>
+                    {tab}
+                    {tab === "files" && (
+                      <span className="tabular-nums"> ({files.length})</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {view === "configure" && (
+                <nav
+                  aria-label="Option groups"
+                  className="mt-3 flex gap-1.5 overflow-x-auto"
+                >
+                  {GROUPS.map((group) => (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById(group.id)
+                          ?.scrollIntoView({ block: "start" })
+                      }
+                      className={cn(
+                        "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground shrink-0 border px-2 py-1 text-[10px] tracking-[0.12em] uppercase transition-colors",
+                        FOCUS_CLASS
+                      )}
+                    >
+                      <span className="text-tui-amber" aria-hidden>
+                        ▪{" "}
+                      </span>
+                      {group.label}
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </div>
+
+            <div
+              id="builder-panel"
+              role="tabpanel"
+              aria-labelledby={`tab-${view}`}
+              className="min-h-0 flex-1 scrollbar-thin px-5 pb-8 sm:px-6 xl:overflow-y-auto"
+            >
+              {view === "configure" ? (
+                <>
+                  <OptionGroup id="framework" label="framework">
+                    {FRAMEWORK_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="framework"
+                        icon={ICONS[option.value]}
+                        label={option.label}
+                        description={option.description}
+                        badge={option.kind}
+                        isChecked={choices.framework === option.value}
+                        onChange={() => update({ framework: option.value })}
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  <OptionGroup id="monorepo" label="create a monorepo?">
+                    <OptionCard
+                      type="radio"
+                      name="monorepo"
+                      icon={ICONS.none}
+                      label="One project"
+                      description="A single app"
+                      isChecked={!choices.monorepo}
+                      onChange={() => update({ monorepo: false })}
+                    />
+                    {API_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="monorepo"
+                        icon={
+                          option.value === "none"
+                            ? ICONS.monorepo
+                            : ICONS[option.value]
+                        }
+                        label={
+                          option.value === "none"
+                            ? "Monorepo, no api"
+                            : `Monorepo, ${option.label}`
+                        }
+                        description={
+                          option.value === "none"
+                            ? "A Turborepo with only apps/web"
+                            : `A Turborepo with apps/web and ${option.description}`
+                        }
+                        isChecked={
+                          choices.monorepo &&
+                          choices.apiFramework === option.value
+                        }
+                        onChange={() => pickMonorepo(option.value)}
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  {choices.monorepo && choices.apiFramework !== "none" && (
+                    <OptionGroup
+                      id="owner"
+                      label="which app owns users and data?"
+                    >
+                      {OWNER_OPTIONS.map((option) => (
+                        <OptionCard
+                          key={option.value}
+                          type="radio"
+                          name="owner"
+                          icon={
+                            option.value === "web"
+                              ? ICONS[choices.framework]
+                              : ICONS[
+                                  choices.apiFramework as "express" | "nestjs"
+                                ]
+                          }
+                          label={option.label}
+                          description={option.description}
+                          disabledReason={
+                            option.value === "web" && mustApiOwn(choices)
+                              ? "Auth in the web app needs a database"
+                              : undefined
+                          }
+                          isChecked={choices.owner === option.value}
+                          onChange={() => update({ owner: option.value })}
+                        />
+                      ))}
+                    </OptionGroup>
+                  )}
+
+                  <OptionGroup id="database" label="database">
+                    {DATABASE_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="database"
+                        icon={ICONS[option.value]}
+                        label={option.label}
+                        description={option.description}
+                        isChecked={choices.database === option.value}
+                        onChange={() => update({ database: option.value })}
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  <OptionGroup id="ai" label="ai chat">
+                    {AI_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="ai"
+                        icon={
+                          option.value === "none"
+                            ? ICONS.none
+                            : ICONS[`ai-${option.value}`]
+                        }
+                        label={option.label}
+                        description={option.description}
+                        isChecked={choices.ai === option.value}
+                        onChange={() => update({ ai: option.value })}
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  <OptionGroup id="payments" label="payments (subscriptions)">
+                    {PAYMENTS_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="payments"
+                        icon={ICONS[option.value]}
+                        label={option.label}
+                        description={option.description}
+                        disabledReason={
+                          option.value !== "none" && !canUsePayments(choices)
+                            ? "Requires auth and a database"
+                            : undefined
+                        }
+                        isChecked={choices.payments === option.value}
+                        onChange={() => update({ payments: option.value })}
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  <OptionGroup id="extras" label="extras (pick any)">
+                    {EXTRA_OPTIONS.map((extra) => (
+                      <OptionCard
+                        key={extra.id}
+                        type="checkbox"
+                        name={extra.id}
+                        icon={ICONS[extra.id]}
+                        label={extra.label}
+                        description={extra.description}
+                        badge={extra.id === "agents" ? "default" : undefined}
+                        disabledReason={disabledReasons[extra.id]}
+                        isChecked={choices[extra.field]}
+                        onChange={(isChecked) =>
+                          update({ [extra.field]: isChecked })
+                        }
+                      />
+                    ))}
+                  </OptionGroup>
+
+                  <OptionGroup id="package-manager" label="package manager">
+                    {PACKAGE_MANAGER_OPTIONS.map((option) => (
+                      <OptionCard
+                        key={option.value}
+                        type="radio"
+                        name="packageManager"
+                        icon={ICONS[option.value]}
+                        label={option.label}
+                        description={option.description}
+                        isChecked={choices.packageManager === option.value}
+                        onChange={() =>
+                          update({ packageManager: option.value })
+                        }
+                      />
+                    ))}
+                  </OptionGroup>
+                </>
+              ) : (
+                <div className="pt-6">
+                  <div
+                    className={cn(
+                      "mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5",
+                      LABEL_CLASS
+                    )}
+                  >
+                    <span className="text-muted-foreground">
+                      {projectName}/
+                    </span>
+                    <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                      {Object.entries(SOURCE_STYLES)
+                        .filter(([key]) => usedSources.has(key as FileSource))
+                        .map(([key, style]) => (
+                          <li key={key} className={style.text}>
+                            + {style.label}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                  <ul
+                    aria-label={`Files in ${projectName}`}
+                    className="border-border bg-card border px-3 py-3 text-[13px] leading-6"
+                  >
+                    {tree.map((node) => (
+                      <TreeItem
+                        key={node.path}
+                        node={node}
+                        depth={0}
+                        addedPaths={addedPaths}
+                      />
+                    ))}
+                  </ul>
+                  <p className="text-muted-foreground mt-4 text-[11px]">
+                    same list as{" "}
+                    <span className="text-foreground">--dry-run</span>, read
+                    from the CLI templates
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+
+        {/* The keys this page really answers to */}
+        <p className="border-border text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 border-t-2 px-5 py-2 text-[11px]">
+          <span>
+            <span className="text-foreground">c</span> copy command
+          </span>
+          <span>
+            <span className="text-foreground">f</span> files / configure
+          </span>
+          <span>
+            <span className="text-foreground">r</span> random stack
+          </span>
+          <span className="ml-auto tabular-nums">
+            {picks.length} picks · {files.length} files ·{" "}
+            <span className="text-tui-lime" aria-hidden>
+              ●{" "}
+            </span>
+            ready
+          </span>
+        </p>
+      </div>
 
       {/* Below xl the command scrolls away with the sidebar, so it stays in reach */}
       <div className="border-border bg-background fixed inset-x-0 bottom-0 z-40 flex h-12 items-center gap-3 border-t pr-2 pl-4 xl:hidden">
@@ -857,8 +948,8 @@ function OptionGroup({
         )}
       >
         <span id={`${id}-label`}>
-          <span className="text-tui-amber" aria-hidden>
-            &gt;_{" "}
+          <span className="text-tui-lime" aria-hidden>
+            ${" "}
           </span>
           {label}
         </span>
@@ -933,8 +1024,20 @@ function OptionCard({
               {badge}
             </span>
           )}
-          {isChecked && (
-            <CircleCheck className="text-tui-amber size-4" aria-hidden />
+          {/* The CLI's marks: › on the picked option, ■ on a ticked box */}
+          {type === "checkbox" ? (
+            <span
+              aria-hidden
+              className={isChecked ? "text-tui-lime" : "text-muted-foreground"}
+            >
+              {isChecked ? "■" : "□"}
+            </span>
+          ) : (
+            isChecked && (
+              <span aria-hidden className="text-tui-lime">
+                ›
+              </span>
+            )
           )}
         </span>
       </span>

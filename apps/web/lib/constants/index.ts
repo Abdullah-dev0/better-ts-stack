@@ -3,12 +3,16 @@ import type { Framework } from "@/lib/stack";
 export const GITHUB_URL = "https://github.com/Abdullah-dev0/better-ts-stack";
 export const NPM_URL = "https://www.npmjs.com/package/better-ts-stack";
 
-// The page's sections, in order; the status bar and the number keys use them
+// The page's sections, in order; the status bar and the j/k keys use them
 export const SECTIONS = [
   { id: "init", label: "init" },
   { id: "recipes", label: "recipes" },
   { id: "modules", label: "modules" },
+  { id: "principles", label: "principles" },
+  { id: "exit", label: "exit" },
 ] as const;
+
+export type SectionId = (typeof SECTIONS)[number]["id"];
 
 export interface NavLink {
   href: string;
@@ -20,6 +24,7 @@ export interface NavLink {
 export const NAV_LINKS = [
   { href: "/docs", label: "Docs", isSection: false },
   { href: "/builder", label: "Builder", isSection: false },
+  { href: "/#recipes", label: "Recipes", isSection: true },
   { href: "/#modules", label: "Modules", isSection: true },
   { href: "/docs/upgrade-notes", label: "Changelog", isSection: false },
 ] as const satisfies readonly (NavLink & { isSection: boolean })[];
@@ -28,19 +33,39 @@ export const NAV_LINKS = [
 // INIT PANE
 // ============================================================================
 export const INIT_PANE = {
-  tagline: "TypeScript projects, ready to run.",
+  // The second line is drawn in the accent color
+  headline: ["TypeScript projects,", "ready to run."],
   description:
-    "A CLI that scaffolds Express, NestJS, Next.js, and TanStack Start projects with a database, authentication, and Docker already set up.",
+    "One command scaffolds an Express, NestJS, Next.js, or TanStack Start project with the database, authentication, and Docker already wired up. Strict types, nothing to delete.",
   hint: "Run it with no flags and it asks for each option.",
-  builder: {
-    link: "open builder",
-  },
 } as const;
+
+// "better-ts-stack" in the figlet Big font, as the CLI prints it on terminals
+// wider than 80 columns (apps/cli/src/ui/messages.ts)
+export const WORDMARK = [
+  "  _          _   _                   _                  _             _",
+  " | |        | | | |                 | |                | |           | |",
+  " | |__   ___| |_| |_ ___ _ __ ______| |_ ___ ______ ___| |_ __ _  ___| | __",
+  " | '_ \\ / _ \\ __| __/ _ \\ '__|______| __/ __|______/ __| __/ _` |/ __| |/ /",
+  " | |_) |  __/ |_| ||  __/ |         | |_\\__ \\      \\__ \\ || (_| | (__|   <",
+  " |_.__/ \\___|\\__|\\__\\___|_|          \\__|___/      |___/\\__\\__,_|\\___|_|\\_\\",
+].join("\n");
 
 // ============================================================================
 // MODULES PANE
 // ============================================================================
+export const MODULE_CATEGORIES = [
+  "Frameworks",
+  "Databases",
+  "Auth & Payments",
+  "AI SDKs",
+  "Infra & Tooling",
+] as const;
+
+export type ModuleCategory = (typeof MODULE_CATEGORIES)[number];
+
 export interface ModuleEntry {
+  category: ModuleCategory;
   flag: string;
   title: string;
   description: string;
@@ -49,6 +74,7 @@ export interface ModuleEntry {
 
 export const MODULE_ENTRIES: ModuleEntry[] = [
   {
+    category: "Frameworks",
     flag: "--framework express",
     title: "Express",
     description:
@@ -56,6 +82,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express"],
   },
   {
+    category: "Frameworks",
     flag: "--framework nestjs",
     title: "NestJS",
     description:
@@ -63,6 +90,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["nestjs"],
   },
   {
+    category: "Frameworks",
     flag: "--framework nextjs",
     title: "Next.js",
     description:
@@ -70,6 +98,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["nextjs"],
   },
   {
+    category: "Frameworks",
     flag: "--framework tanstack",
     title: "TanStack Start",
     description:
@@ -77,6 +106,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["tanstack"],
   },
   {
+    category: "Databases",
     flag: "--database prisma",
     title: "Prisma",
     description:
@@ -84,6 +114,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Databases",
     flag: "--database drizzle",
     title: "Drizzle",
     description:
@@ -91,12 +122,14 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Databases",
     flag: "--database mongoose",
     title: "Mongoose",
     description: "MongoDB with a connection helper and a typed User model.",
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Auth & Payments",
     flag: "--auth",
     title: "Authentication",
     description:
@@ -104,20 +137,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
-    flag: "--ai vercel",
-    title: "AI chat (Vercel AI SDK)",
-    description:
-      "A streaming chat route through the Vercel AI Gateway, and a chat page with a Stop button on Next.js and TanStack Start.",
-    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
-  },
-  {
-    flag: "--ai tanstack",
-    title: "AI chat (TanStack AI)",
-    description:
-      "The same chat route and page on TanStack AI with its OpenAI adapter.",
-    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
-  },
-  {
+    category: "Auth & Payments",
     flag: "--payments polar",
     title: "Payments (Polar)",
     description:
@@ -125,6 +145,7 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Auth & Payments",
     flag: "--payments stripe",
     title: "Payments (Stripe)",
     description:
@@ -132,6 +153,23 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "AI SDKs",
+    flag: "--ai vercel",
+    title: "AI chat (Vercel AI SDK)",
+    description:
+      "A streaming chat route through the Vercel AI Gateway, and a chat page with a Stop button on Next.js and TanStack Start.",
+    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
+  },
+  {
+    category: "AI SDKs",
+    flag: "--ai tanstack",
+    title: "AI chat (TanStack AI)",
+    description:
+      "The same chat route and page on TanStack AI with its OpenAI adapter.",
+    frameworks: ["express", "nestjs", "nextjs", "tanstack"],
+  },
+  {
+    category: "Infra & Tooling",
     flag: "--monorepo",
     title: "Monorepo",
     description:
@@ -139,12 +177,14 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["nextjs", "tanstack"],
   },
   {
+    category: "Infra & Tooling",
     flag: "--rate-limit",
     title: "Rate limiting",
     description: "Per-IP limits with express-rate-limit or @nestjs/throttler.",
     frameworks: ["express", "nestjs"],
   },
   {
+    category: "Infra & Tooling",
     flag: "--docker",
     title: "Docker",
     description:
@@ -152,18 +192,21 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Infra & Tooling",
     flag: "--ci",
     title: "GitHub Actions CI",
     description: "A workflow that installs, builds, type-checks, and lints.",
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Infra & Tooling",
     flag: "--agents",
     title: "AGENTS.md",
     description: "Instructions for AI coding agents, on by default.",
     frameworks: ["express", "nestjs", "nextjs", "tanstack"],
   },
   {
+    category: "Infra & Tooling",
     flag: "--vscode",
     title: "VS Code settings",
     description: "Workspace settings and recommended extensions.",
@@ -179,14 +222,14 @@ export const LATER_COMMANDS = [
     title: "add a module later",
     description:
       "Puts auth, AI chat, payments, Docker, and more into a project you already have.",
-    command: "npx better-ts-stack@latest add",
+    args: "better-ts-stack@latest add",
     href: "/docs/usage#adding-modules-later",
   },
   {
     title: "upgrade an older project",
     description:
       "Merges the current templates into your project and keeps your edits.",
-    command: "npx better-ts-stack@latest upgrade",
+    args: "better-ts-stack@latest upgrade",
     href: "/docs/usage#upgrading-a-project",
   },
 ] as const;
@@ -196,18 +239,19 @@ export const LATER_COMMANDS = [
 // ============================================================================
 export const PRINCIPLES = [
   {
-    title: "strict by default",
+    title: "strict typescript",
     description:
-      "Strict TypeScript in every template, with ESLint and Prettier configured.",
+      "strict: true in every template, with ESLint and Prettier configured and passing on the first run.",
   },
   {
-    title: "only what you pick",
+    title: "zero bloat",
     description:
-      "Skip the database or auth and their packages and files are not there.",
+      "Skip the database or auth and their packages and files are not there. Nothing to delete.",
   },
   {
-    title: "nothing left behind",
-    description: "A plain project you own. No generator runtime, no lock-in.",
+    title: "zero lock-in",
+    description:
+      "A plain project you own. No generator runtime, no wrapper package, no account.",
   },
 ] as const;
 

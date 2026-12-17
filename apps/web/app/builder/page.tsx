@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { StackBuilder } from "@/components/builder/stack-builder";
+import { ReleaseVersion } from "@/components/home/live-stats";
 import { Navbar } from "@/components/navbar";
 import { fromSearchParams, type SearchParams } from "@/lib/stack";
 
@@ -13,9 +14,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/builder" },
 };
 
-// On wide screens the builder fills the screen and each pane scrolls
-const GRID_CLASS =
-  "grid xl:h-[calc(100svh-3rem)] xl:grid-cols-[22rem_minmax(0,1fr)] xl:*:min-h-0";
+// On wide screens the builder's window fills the screen and each pane scrolls
+const MAIN_CLASS =
+  "mx-auto max-w-7xl px-4 pt-8 pb-6 sm:px-6 xl:h-[calc(100svh-3rem-1px)]";
 
 export default function BuilderPage({
   searchParams,
@@ -25,8 +26,12 @@ export default function BuilderPage({
   return (
     <div className="home-page bg-background text-foreground selection:bg-tui-amber/30 min-h-screen pb-12 xl:pb-0">
       <Navbar />
-      <main className={GRID_CLASS}>
-        <Suspense fallback={<div className="min-h-[calc(100svh-3rem)]" />}>
+      <main className={MAIN_CLASS}>
+        <Suspense
+          fallback={
+            <div className="border-border shadow-hard min-h-[calc(100svh-6.5rem)] border-2" />
+          }
+        >
           <SharedStack searchParams={searchParams} />
         </Suspense>
       </main>
@@ -42,6 +47,14 @@ async function SharedStack({
 }) {
   const { choices, projectName } = fromSearchParams(await searchParams);
   return (
-    <StackBuilder initialChoices={choices} initialProjectName={projectName} />
+    <StackBuilder
+      initialChoices={choices}
+      initialProjectName={projectName}
+      version={
+        <Suspense fallback="latest">
+          <ReleaseVersion />
+        </Suspense>
+      }
+    />
   );
 }

@@ -2,34 +2,25 @@
 
 import { useEffect, useState } from "react";
 
-import { SECTIONS } from "@/lib/constants";
+import { type SectionId, SECTIONS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-type SectionId = (typeof SECTIONS)[number]["id"];
+import { scrollToSection, usePackageManager } from "./package-manager";
 
-const numberFormatter = new Intl.NumberFormat("en-US");
-
-function scrollToSection(id: SectionId) {
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  ).matches;
-  document
-    .getElementById(id)
-    ?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" });
+function Key({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="border-border text-foreground border px-1 leading-4">
+      {children}
+    </kbd>
+  );
 }
 
-// A tmux-style bar: the page's sections, the one in view, and number keys
-// that jump between them
-export function StatusBar({
-  version,
-  weeklyDownloads,
-  stackCount,
-}: {
-  version: string | null;
-  weeklyDownloads: number | null;
-  stackCount: number;
-}) {
+// A tmux-style bar: the page's sections and the one in view, live figures,
+// the package manager, how far down the page is, and the keys
+export function StatusBar({ telemetry }: { telemetry: React.ReactNode }) {
+  const { packageManager } = usePackageManager();
   const [activeId, setActiveId] = useState<SectionId>("init");
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const visible = new Set<string>();
@@ -52,25 +43,16 @@ export function StatusBar({
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement;
-      const isTyping =
-        target.isContentEditable ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT" ||
-        (target instanceof HTMLInputElement &&
-          target.type !== "radio" &&
-          target.type !== "checkbox");
-      if (isTyping) return;
-
-      const section = SECTIONS[Number(event.key) - 1];
-      if (!section) return;
-      event.preventDefault();
-      scrollToSection(section.id);
+    const handleScroll = () => {
+      const scrollable =
+        document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(
+        scrollable > 0 ? Math.round((window.scrollY / scrollable) * 100) : 0
+      );
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   return (
@@ -79,7 +61,7 @@ export function StatusBar({
       className="border-border bg-background fixed inset-x-0 bottom-0 z-40 hidden h-8 items-stretch border-t text-[11px] tracking-[0.12em] uppercase md:flex"
     >
       <span className="bg-tui-amber flex items-center px-3 font-medium text-black">
-        better-ts-stack
+        bts
       </span>
       <ul className="flex items-stretch">
         {SECTIONS.map((section, i) => {
@@ -93,11 +75,11 @@ export function StatusBar({
                 className={cn(
                   "focus-visible:ring-tui-amber px-3 transition-colors focus-visible:ring-1 focus-visible:outline-none focus-visible:ring-inset",
                   isActive
-                    ? "text-foreground bg-muted"
+                    ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {i + 1}:{section.label}
+                {String(i + 1).padStart(2, "0")}:{section.label}
                 <span aria-hidden className="inline-block w-2">
                   {isActive ? "*" : ""}
                 </span>
@@ -106,27 +88,27 @@ export function StatusBar({
           );
         })}
       </ul>
-      <p className="text-muted-foreground ml-auto hidden items-center gap-4 px-3 lg:flex">
+      <div className="text-muted-foreground ml-auto flex items-center gap-4 px-3">
+        <span className="hidden items-center gap-4 xl:flex">{telemetry}</span>
         <span>
-          <span className="text-foreground tabular-nums">{stackCount}</span>{" "}
-          stacks
+          pm:<span className="text-tui-lavender">{packageManager}</span>
         </span>
-        {weeklyDownloads !== null && (
+        <span className="text-foreground w-9 text-right tabular-nums">
+          {progress}%
+        </span>
+        <span className="hidden items-center gap-3 lg:flex">
           <span>
-            <span className="text-foreground tabular-nums">
-              {numberFormatter.format(weeklyDownloads)}
-            </span>{" "}
-            dl / wk
+            <Key>1-3</Key> pm
           </span>
-        )}
-        {version && <span className="text-tui-lavender">v{version}</span>}
-        <span>
-          <kbd className="border-border text-foreground border px-1">
-            1-{SECTIONS.length}
-          </kbd>{" "}
-          jump
+          <span>
+            <Key>c</Key> copy
+          </span>
+          <span>
+            <Key>j</Key>
+            <Key>k</Key> jump
+          </span>
         </span>
-      </p>
+      </div>
     </nav>
   );
 }

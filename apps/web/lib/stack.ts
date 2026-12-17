@@ -225,8 +225,18 @@ export function buildCommand(
   const runner =
     PACKAGE_MANAGER_OPTIONS.find((o) => o.value === choices.packageManager)
       ?.runner ?? "npx";
+  const [first, ...rest] = buildArgs(choices, projectName);
+  return [`${runner} ${first}`, ...rest];
+}
+
+// The command for these choices without its runner (npx, pnpm dlx, bunx), for
+// pages that let the reader pick the package manager
+export function buildArgs(
+  choices: Omit<StackChoices, "packageManager">,
+  projectName: string = PROJECT_NAME
+): string[] {
   const parts = [
-    `${runner} better-ts-stack ${projectName}`,
+    `better-ts-stack ${projectName}`,
     `--framework ${choices.framework}`,
   ];
   if (choices.monorepo)

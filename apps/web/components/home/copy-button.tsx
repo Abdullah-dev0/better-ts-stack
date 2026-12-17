@@ -8,9 +8,11 @@ import { cn } from "@/lib/utils";
 
 export function CopyButton({
   text,
+  id,
   className,
 }: {
   text: string;
+  id?: string;
   className?: string;
 }) {
   const [isCopied, setIsCopied] = useState(false);
@@ -27,8 +29,10 @@ export function CopyButton({
 
   return (
     <button
+      id={id}
       type="button"
       onClick={handleCopy}
+      aria-label={`Copy command: ${text}`}
       className={cn(
         "border-border text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-tui-amber inline-flex h-7 shrink-0 items-center gap-1.5 border px-2 text-[11px] tracking-[0.14em] uppercase transition-colors focus-visible:ring-1 focus-visible:outline-none",
         className

@@ -173,6 +173,10 @@ body:has(#nd-docs-layout) {
   --color-tui-lavender: var(--tui-lavender);
   --color-tui-pink: var(--tui-pink);
 
+  /* Hard, unblurred offset shadows for the home page's panels */
+  --shadow-hard: 4px 4px 0 0 var(--border);
+  --shadow-hard-sm: 2px 2px 0 0 var(--border);
+
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
@@ -239,10 +243,21 @@ body:has(#nd-docs-layout) {
     --muted-foreground: var(--app-muted-foreground);
     font-family: var(--font-mono);
   }
+
+  .tui-cursor {
+    animation: tui-blink 1.06s steps(1) infinite;
+  }
+
+  @keyframes tui-blink {
+    50% {
+      opacity: 0;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-file-in {
+  .animate-file-in,
+  .tui-cursor {
     animation: none;
   }
 }

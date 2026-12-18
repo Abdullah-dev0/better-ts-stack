@@ -21,14 +21,11 @@ const MAIN_CLASS =
   "mx-auto max-w-7xl px-4 pt-8 pb-6 sm:px-6 xl:h-[calc(100svh-3rem-1px)]";
 
 // The page is prerendered with the default stack, so it is served from the
-// cache. A shared link's choices are read in the browser: the builder that
-// reads them replaces the default one when the page loads
+// cache and the version is read at build time. A shared link's choices are
+// read in the browser: the builder that reads them replaces the default one
+// when the page loads, so it needs the <Suspense> below
 export default function BuilderPage() {
-  const version = (
-    <Suspense fallback="latest">
-      <ReleaseVersion />
-    </Suspense>
-  );
+  const version = <ReleaseVersion />;
 
   return (
     <div className="home-page bg-background text-foreground selection:bg-tui-amber/30 min-h-screen pb-12 xl:pb-0">

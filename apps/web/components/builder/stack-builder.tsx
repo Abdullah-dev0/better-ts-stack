@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { useSearchParams } from "next/navigation";
+
 import {
   Ban,
   Bot,
@@ -47,6 +49,7 @@ import {
   DEFAULT_CHOICES,
   type FileSource,
   FRAMEWORK_OPTIONS,
+  fromSearchParams,
   isBackend,
   isValidProjectName,
   listProjectFiles,
@@ -58,6 +61,7 @@ import {
   PAYMENTS_OPTIONS,
   PROJECT_NAME,
   type ProjectFile,
+  type SearchParams,
   STACK_PRESETS,
   type StackChoices,
   toSearchParams,
@@ -238,6 +242,25 @@ function findLabel<T extends string>(
   value: T
 ): string {
   return options.find((option) => option.value === value)?.label ?? value;
+}
+
+// The builder opened from a shared link: reads its choices in the browser, so
+// the page itself can be prerendered. Wrap it in <Suspense>
+export function SharedStackBuilder({ version }: { version?: React.ReactNode }) {
+  const searchParams = useSearchParams();
+  const params: SearchParams = {};
+  for (const key of new Set(searchParams.keys())) {
+    const values = searchParams.getAll(key);
+    params[key] = values.length === 1 ? values[0] : values;
+  }
+  const { choices, projectName } = fromSearchParams(params);
+  return (
+    <StackBuilder
+      initialChoices={choices}
+      initialProjectName={projectName}
+      version={version}
+    />
+  );
 }
 
 export function StackBuilder({

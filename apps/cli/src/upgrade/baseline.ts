@@ -79,6 +79,26 @@ function folderName(projectName: string): string {
   return /^[a-z0-9][a-z0-9._-]*$/i.test(name) ? name : "app";
 }
 
+// What npx runs: the release from npm, or, for tests, the packed release that
+// BTS_UPGRADE_PACKAGE names (better-ts-stack-<version>.tgz), so the tests do
+// not count as downloads
+async function packageArgs(cliVersion: string): Promise<string[]> {
+  const tarball = process.env.BTS_UPGRADE_PACKAGE;
+  if (!tarball) return [`better-ts-stack@${cliVersion}`];
+  // The path goes through a shell, quoted: nothing a shell would expand
+  if (
+    path.basename(tarball) !== `better-ts-stack-${cliVersion}.tgz` ||
+    /["$`%!]/.test(tarball) ||
+    !(await fs.pathExists(tarball))
+  ) {
+    throw buildError(
+      `BTS_UPGRADE_PACKAGE: ${tarball} is not better-ts-stack-${cliVersion}.tgz`,
+      "UPGRADE_ERROR"
+    );
+  }
+  return [`--package="${path.resolve(tarball)}"`, "better-ts-stack"];
+}
+
 // Makes the old version's project in parentDir and returns its folder.
 // BTS_UPGRADE_BASELINE names a ready folder instead, for tests and offline use
 export async function makeBaseline(
@@ -108,7 +128,7 @@ export async function makeBaseline(
   const name = folderName(projectName);
   const args = [
     "--yes",
-    `better-ts-stack@${cliVersion}`,
+    ...(await packageArgs(cliVersion)),
     name,
     ...recordToFlags(choices, cliVersion),
     "--yes",

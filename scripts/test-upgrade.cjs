@@ -2,16 +2,18 @@
  * The upgrade command, in every situation a user can meet:
  *
  * 1. Matrix: each stack of matrix.json is generated with the previous release
- *    of better-ts-stack (npx better-ts-stack@<previous>), committed, and
- *    upgraded with the local CLI. The project must then hold the files of the
+ *    of better-ts-stack, committed, and upgraded with the local CLI. The
+ *    release is built from its git tag and run through npx
+ *    (scripts/old-release.cjs), and upgrade makes its baseline with the same
+ *    build (BTS_UPGRADE_PACKAGE), so the tests never download it from npm. The project must then hold the files of the
  *    stack generated directly, on the upgrade branch, committed.
  * 2. Scenarios, with a made-up old version (BTS_UPGRADE_BASELINE): edits in
  *    other lines are merged, edits on the same lines get conflict markers and
  *    the guide for coding agents, files the templates dropped, a deleted
  *    file, a dependency the user bumped, a major jump, CRLF files, up to date,
  *    a newer CLI, no cliVersion, no record, uncommitted changes, --dry-run,
- *    --no-branch, a monorepo run from an app folder, and the real npx
- *    baseline.
+ *    --no-branch, a monorepo run from an app folder, and the baseline that
+ *    upgrade makes through npx.
  *
  * Usage: node scripts/test-upgrade.cjs <matrix.json> [framework]
  * Runs the sampled cases of matrix.json (FULL_MATRIX=1: all of them), only
@@ -35,6 +37,7 @@ const {
   toConfig,
 } = require("./add-helpers.cjs");
 const { readFramework } = require("./lib.cjs");
+const { packRelease } = require("./old-release.cjs");
 
 const CLI = path.join(__dirname, "../apps/cli/dist/index.js");
 const LOCAL = require("../apps/cli/package.json").version;
@@ -78,12 +81,14 @@ function upgrade(dir, args = [], baseline, extraEnv = {}) {
   return { ...result, output: result.stdout + result.stderr };
 }
 
+// The old release, built from its tag, as a user would run it through npx
 function npxOld(version, cwd, name, stack) {
   // npx is a .cmd file on Windows: one command string through the shell
   const command = [
     "npx",
     "--yes",
-    `better-ts-stack@${version}`,
+    `--package="${packRelease(version)}"`,
+    "better-ts-stack",
     name,
     ...recordToFlags(stack, version),
     "--yes",
@@ -554,7 +559,8 @@ const SCENARIOS = {
   },
 };
 
-// The real baseline: the previous release run through npx by upgrade itself
+// The real baseline: the previous release run through npx by upgrade itself,
+// from the build that BTS_UPGRADE_PACKAGE names
 async function realBaseline(root, previous) {
   const parent = path.join(root, "real");
   await fs.mkdir(parent, { recursive: true });
@@ -648,6 +654,8 @@ async function main() {
       (!framework || c.config.framework === framework),
   );
   const previous = previousRelease();
+  console.log(`Building ${previous} from its git tag`);
+  process.env.BTS_UPGRADE_PACKAGE = packRelease(previous);
 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "bts-upgrade-"));
   const failures = [];

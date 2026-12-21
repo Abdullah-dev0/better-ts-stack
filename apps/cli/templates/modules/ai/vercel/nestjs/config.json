@@ -5,7 +5,7 @@
   "type": "feature",
   "dependencies": {
     "express": "^5.3.0",
-    "ai": "^7.1.6"
+    "ai": "^7.1.16"
   },
   "devDependencies": {},
   "scripts": {},

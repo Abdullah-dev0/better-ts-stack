@@ -13,9 +13,9 @@
     "type:check": "tsc --noEmit"
   },
   "dependencies": {
-    "@nestjs/common": "^12.7.0",
-    "@nestjs/core": "^12.7.0",
-    "@nestjs/platform-express": "^12.7.0",
+    "@nestjs/common": "^12.7.4",
+    "@nestjs/core": "^12.7.4",
+    "@nestjs/platform-express": "^12.7.4",
     "cross-env": "^10.1.0",
     "dotenv": "^18.0.10",
     "helmet": "^9.0.0",

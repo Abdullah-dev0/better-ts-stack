@@ -122,10 +122,8 @@ async function main(): Promise<void> {
   showNextSteps(result.nextSteps);
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    // Errors raised by the CLI carry a code and a message meant for the user
-    error(isBuildError(err) ? err.message : String(err));
-    process.exit(1);
-  });
+main().catch((err) => {
+  // Errors raised by the CLI carry a code and a message meant for the user
+  error(isBuildError(err) ? err.message : String(err));
+  process.exitCode = 1;
+});

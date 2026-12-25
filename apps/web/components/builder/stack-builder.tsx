@@ -458,8 +458,9 @@ export function StackBuilder({
                   id="name-error"
                   className="text-destructive mt-1.5 text-[11px]"
                 >
-                  lowercase letters, numbers, and hyphens only; using{" "}
-                  {PROJECT_NAME}
+                  Use 1–214 lowercase letters, numbers, or hyphens. Avoid
+                  leading or trailing hyphens and Windows device names. Using{" "}
+                  {PROJECT_NAME}.
                 </p>
               )}
             </div>

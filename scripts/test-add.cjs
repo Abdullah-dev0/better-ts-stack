@@ -498,6 +498,10 @@ const SCENARIOS = {
     assert.equal(first.plan.patchFile, "better-ts-stack-add.patch");
     const second = await addTo(dir, { modules: ["docker"] });
     assert.equal(second.plan.patchFile, "better-ts-stack-add-2.patch");
+    assert.match(
+      await read(dir, second.plan.patchFile),
+      /git apply better-ts-stack-add-2\.patch/,
+    );
     assert(
       (await read(dir, first.plan.patchFile)).includes("src/index.ts"),
       "patch name: first kept",
@@ -541,7 +545,13 @@ const SCENARIOS = {
     const project = await readProject(path.join(dir, "apps/web"));
     assert.equal(project.dir, dir, "mono app: root found");
     assert.equal(project.isOurs, true, "mono app: ours");
-    await addTo(path.join(dir, "apps/web"), { modules: ["auth"] });
+    const run = runCli(
+      ["add", "auth", "--yes", "--no-install"],
+      path.join(dir, "apps/web"),
+    );
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /npm run db:generate/);
+    assert.match(run.stdout, /npm run db:migrate/);
     await assertSameProject("mono app", dir, expected);
   },
 

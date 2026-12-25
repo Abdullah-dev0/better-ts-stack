@@ -22,7 +22,7 @@
     "DATABASE_URL": "postgresql://postgres:postgres@localhost:5432/postgres?schema=public"
   },
   "overrides": {
-    "deepmerge-ts": "^8.0.2",
+    "deepmerge-ts": "^8.0.3",
     "mysql2": "^3.27.0"
   }
 }

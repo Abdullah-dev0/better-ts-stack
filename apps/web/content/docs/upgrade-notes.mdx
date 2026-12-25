@@ -3,6 +3,26 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.6.4
+
+This patch fixes password reset emails in Express and NestJS and protects local edits during upgrades.
+
+### Fixed
+
+- `upgrade` stops before writing if Git cannot merge a file or if moving an edited file would overwrite another file. Rename the destination file before trying again.
+- `upgrade` checks for untracked files even when Git hides them. Failures during staging, committing or verification now return a nonzero exit code.
+- Projects named `after`, `add` or `upgrade` can be upgraded. The CLI rejects an empty project path. Use `.` to create a project in the current directory.
+- `add` prints the root database commands for Prisma and Drizzle monorepos. When it creates a numbered patch, the instructions use that patch's filename.
+
+### Changed in generated projects
+
+- **Express and NestJS with auth** send a reset token when the request has no `redirectTo`. Previously, the email also included a link that opened an error page. Send the token and `newPassword` to `POST /api/auth/reset-password`, or pass your reset page as `redirectTo` when requesting a link.
+- Updated template dependencies within their existing major versions.
+
+### Website
+
+- The stack builder generates `./add` and `./upgrade` for projects with those names and rejects Windows device names.
+
 ## 2.6.3
 
 Fixes TanStack AI projects, which stopped building after a TanStack release on December 16, a crash when generating some monorepos, and a security issue in `upgrade`, along with smaller fixes found in a review of the CLI and its templates.

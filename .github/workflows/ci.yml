@@ -23,8 +23,7 @@ on:
       - "package-lock.json"
       - "turbo.json"
       - ".github/workflows/ci.yml"
-  # Started by update-deps.yml on its pull request, which GITHUB_TOKEN cannot
-  # trigger, and by hand
+  # Started by update-deps.yml on deps/update, or manually.
   workflow_dispatch:
 
 concurrency:

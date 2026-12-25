@@ -213,6 +213,44 @@ async function fakeUpgrade(root, name, stack, oldTemplates, userEdits) {
 }
 
 const SCENARIOS = {
+  async binaryMerge(root) {
+    const file = "src/index.ts";
+    const { baseline, dir } = await fakeUpgrade(
+      root,
+      "binary",
+      BASE,
+      (base) => fs.writeFile(path.join(base, file), "old\n"),
+      (project) => fs.writeFile(path.join(project, file), "mine\0"),
+    );
+    const run = upgrade(dir, [], baseline);
+    assert.equal(run.status, 1, run.output);
+    assert.match(run.output, /git merge-file failed/);
+    assert.equal(await read(dir, file), "mine\0");
+  },
+
+  async occupiedMove(root) {
+    const from = "apps/web/prisma/schema.prisma";
+    const to = "packages/db/prisma/schema.prisma";
+    const { baseline, dir } = await fakeUpgrade(
+      root,
+      "occupied-move",
+      { ...BASE, framework: "nextjs", monorepo: true },
+      async (base) => {
+        await fs.mkdir(path.dirname(path.join(base, from)), { recursive: true });
+        await fs.rename(path.join(base, to), path.join(base, from));
+      },
+      async (project) => {
+        await fs.writeFile(path.join(project, from), "edited schema\n");
+        await fs.writeFile(path.join(project, to), "other schema\n");
+      },
+    );
+    const run = upgrade(dir, [], baseline);
+    assert.equal(run.status, 1, run.output);
+    assert.match(run.output, /Cannot move your edits/);
+    assert.equal(await read(dir, from), "edited schema\n");
+    assert.equal(await read(dir, to), "other schema\n");
+  },
+
   // The user's edit and ours are in other lines: both are kept
   async mergedEdit(root) {
     const { expected, baseline, dir } = await fakeUpgrade(
@@ -429,10 +467,28 @@ const SCENARIOS = {
     assert.match(await read(dir, "src/index.ts"), /helmet\(\{\}\)/);
 
     git(dir, ["checkout", "--", "README.md"]);
+    git(dir, ["config", "status.showUntrackedFiles", "no"]);
+    await fs.writeFile(path.join(dir, "draft.txt"), "private draft");
+    const hidden = upgrade(dir, [], baseline);
+    assert.equal(hidden.status, 1, hidden.output);
+    assert.match(hidden.output, /uncommitted changes/);
+    await fs.unlink(path.join(dir, "draft.txt"));
+
     const stay = upgrade(dir, ["--no-branch"], baseline);
     assert.equal(stay.status, 0, stay.output);
     assert.equal(git(dir, ["branch", "--show-current"]), "main");
     assert.notEqual(git(dir, ["status", "--porcelain"]), "", "not committed");
+  },
+
+  async failedCommit(root) {
+    const { baseline, dir } = await fakeUpgrade(root, "commit", BASE);
+    git(dir, ["config", "commit.gpgSign", "true"]);
+    git(dir, ["config", "gpg.program", "missing-test-signer"]);
+    const run = upgrade(dir, [], baseline);
+    assert.equal(run.status, 1, run.output);
+    assert.match(run.output, /git commit failed/);
+    assert.doesNotMatch(run.output, /To go back: git switch main/);
+    assert.notEqual(git(dir, ["status", "--porcelain"]), "");
   },
 
   // Code fixes rename what the user's files import; a fix that fails
@@ -564,9 +620,10 @@ const SCENARIOS = {
 async function realBaseline(root, previous) {
   const parent = path.join(root, "real");
   await fs.mkdir(parent, { recursive: true });
-  const made = npxOld(previous, parent, "app", BASE);
+  // A project called "after" must not occupy the new templates' directory.
+  const made = npxOld(previous, parent, "after", BASE);
   assert.equal(made.status, 0, made.stdout + made.stderr);
-  const dir = path.join(parent, "app");
+  const dir = path.join(parent, "after");
   commitAll(dir);
   const run = upgrade(dir);
   assert.equal(run.status, 0, run.output);
@@ -576,8 +633,8 @@ async function realBaseline(root, previous) {
       `Making the project as ${previous.replace(/\./g, "\\.")} made it`,
     ),
   );
-  const expected = path.join(root, "real-expected", "app");
-  await build(toConfig(BASE, "app"), expected);
+  const expected = path.join(root, "real-expected", "after");
+  await build(toConfig(BASE, "after"), expected);
   await assertSameProject("real baseline", dir, expected, {
     ignoreLineEndings: true,
   });

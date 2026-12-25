@@ -8,6 +8,7 @@ const {
   backendChecks,
   fullstackChecks,
   aiChecks,
+  request,
   waitForServer,
 } = require("./http-checks.cjs");
 const { readFramework, reportCase, spawnTree } = require("./lib.cjs");
@@ -28,6 +29,28 @@ function startServer(cwd, log) {
     stop();
     fs.closeSync(fd);
   };
+}
+
+// Without a reset page, the API emails a token. A link with an empty
+// callbackURL goes to Better Auth's error page even for a valid token.
+async function checkPasswordReset(log) {
+  const post = (route, body) =>
+    request(`/api/auth/${route}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: `http://localhost:${PORT}`,
+      },
+      body: JSON.stringify(body),
+    });
+  await post("request-password-reset", { email: "smoke@test.dev" });
+  const email = fs.readFileSync(log, "utf8").split("Reset your password").at(-1);
+  const token = email.match(/POST \/api\/auth\/reset-password: (\S+)/)?.[1];
+  const reset = await post("reset-password", { token, newPassword: "updated123" });
+  return [
+    ["no broken reset link", false, email.includes("/api/auth/reset-password/")],
+    ["reset with emailed token", 200, reset.status],
+  ];
 }
 
 async function main() {
@@ -56,6 +79,9 @@ async function main() {
             )
           : await fullstackChecks(c.config.useAuth, c.config.payments);
       checks.push(...(await aiChecks(c.config)));
+      if (c.config.useAuth && ["express", "nestjs"].includes(framework)) {
+        checks.push(...(await checkPasswordReset(log)));
+      }
     } catch (error) {
       checks = [["server", "running", error.message]];
     } finally {

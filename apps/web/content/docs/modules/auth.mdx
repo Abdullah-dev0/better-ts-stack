@@ -50,6 +50,8 @@ Better Auth answers every route under `/api/auth`. The main ones:
 | `POST /api/auth/sign-in/social`          | Starts GitHub or Google sign-in (`provider`, `callbackURL`) |
 | `GET /api/me`                            | Example protected route: returns the signed-in user         |
 
+For a password reset, send `email` to `POST /api/auth/request-password-reset`. An API client can use the emailed token with `newPassword` at `POST /api/auth/reset-password`. If you have a reset page, include its URL as `redirectTo` in the first request. The email then links to that page through Better Auth, which passes the token in the query string.
+
 Sign-up and sign-in return the session token in the `set-auth-token` response header. API clients send it back as `Authorization: Bearer <token>`. Browser apps on an origin listed in `CORS_ORIGIN` can use the session cookie instead, with `fetch(url, { credentials: "include" })`. With `CORS_ORIGIN=*`, browsers send no cookies to another origin, so use the token there.
 
 ```bash

@@ -6,7 +6,7 @@ import { cwd } from "node:process";
 import { AddArgs } from "../args";
 import { getCliVersion } from "../builder/configGenerator";
 import { installDependencies } from "../builder/dependencyInstaller";
-import { getOwnerDir, runInApp } from "../builder/monorepo";
+import { getOwnerDir } from "../builder/monorepo";
 import { getMonorepoApps } from "../builder/monorepoApps";
 import { getMongoAuthSteps } from "../output/nextSteps";
 import {
@@ -107,12 +107,11 @@ function generateAddNextSteps(
     steps.push(...getMongoAuthSteps(config));
   } else if (changesSchema) {
     const ownerDir = config.monorepo ? getOwnerDir(config) : undefined;
-    const run = (script: string) =>
-      ownerDir ? runInApp(pm, ownerDir, script) : `${pm} run ${script}`;
-    if (config.database === "prisma") {
-      steps.push(run("prisma:generate"), run("prisma:migrate"));
-    } else if (config.database === "drizzle") {
-      steps.push(run("db:generate"), run("db:migrate"));
+    if (config.database === "prisma" && !config.monorepo) {
+      steps.push(`${pm} run prisma:generate`, `${pm} run prisma:migrate`);
+    } else if (config.database === "prisma" || config.database === "drizzle") {
+      // Monorepos expose the scripts from packages/db at the root.
+      steps.push(`${pm} run db:generate`, `${pm} run db:migrate`);
     }
     const ownerConfig = config.monorepo
       ? getMonorepoApps(config).find((app) => app.dir === ownerDir)?.config

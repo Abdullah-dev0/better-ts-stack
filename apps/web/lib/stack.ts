@@ -235,8 +235,13 @@ export function buildArgs(
   choices: Omit<StackChoices, "packageManager">,
   projectName: string = PROJECT_NAME
 ): string[] {
+  // A bare subcommand would run against the current project.
+  const projectPath =
+    projectName === "add" || projectName === "upgrade"
+      ? `./${projectName}`
+      : projectName;
   const parts = [
-    `better-ts-stack ${projectName}`,
+    `better-ts-stack ${projectPath}`,
     `--framework ${choices.framework}`,
   ];
   if (choices.monorepo)
@@ -517,7 +522,8 @@ export function isValidProjectName(name: string): boolean {
     /^[a-z0-9-]+$/.test(name) &&
     !name.startsWith("-") &&
     !name.endsWith("-") &&
-    name.length <= 214
+    name.length <= 214 &&
+    !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(name)
   );
 }
 

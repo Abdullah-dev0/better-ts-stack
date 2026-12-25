@@ -4,8 +4,8 @@
   "description": "Stripe subscriptions through the Better Auth plugin: a Stripe customer on sign-up, checkout, the billing portal, and the webhook",
   "type": "feature",
   "dependencies": {
-    "@better-auth/stripe": "1.7.30",
-    "stripe": "23.3.0"
+    "@better-auth/stripe": "1.7.32",
+    "stripe": "23.4.0"
   },
   "devDependencies": {},
   "scripts": {},

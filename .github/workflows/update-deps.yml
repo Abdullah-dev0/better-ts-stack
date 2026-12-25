@@ -13,8 +13,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # A pull request opened with GITHUB_TOKEN starts no workflows, so CI is
-  # started by hand on its branch below
+  # Dispatch CI on the updated branch below.
   actions: write
 
 concurrency:
@@ -51,7 +50,9 @@ jobs:
         with:
           branch: deps/update
           delete-branch: true
-          commit-message: "chore: update template dependencies"
+          # Skip the approval-gated pull_request run. The explicit
+          # workflow_dispatch below still runs CI on this commit.
+          commit-message: "chore: update template dependencies [skip actions]"
           title: "chore: update template dependencies"
           body-path: ${{ runner.temp }}/body.md
           add-paths: |

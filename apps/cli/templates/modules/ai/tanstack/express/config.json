@@ -4,7 +4,7 @@
   "description": "A streaming chat endpoint on TanStack AI, cancelled when the client stops",
   "type": "feature",
   "dependencies": {
-    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai": "^1.16.0",
     "@tanstack/ai-openai": "^1.5.0"
   },
   "devDependencies": {},

@@ -4,9 +4,9 @@
   "description": "Sign-in, sign-up, password reset, and dashboard pages for TanStack Start, on the Better Auth client",
   "type": "feature",
   "dependencies": {
-    "@hookform/resolvers": "^7.0.20",
-    "better-auth": "^1.7.30",
-    "react-hook-form": "^7.93.0",
+    "@hookform/resolvers": "^7.0.29",
+    "better-auth": "^1.7.32",
+    "react-hook-form": "^7.94.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {},

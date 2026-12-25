@@ -38,7 +38,11 @@ export function validateProjectName(name: string): string | undefined {
 
 // Checks a project path such as "my-app", "apps/api", or "."; the last folder
 // name becomes the package name
-export function validateProjectPath(projectPath: string): string | undefined {
+export function validateProjectPath(
+  projectPath: string | undefined
+): string | undefined {
+  // An empty path would resolve to the current directory.
+  if (!projectPath) return "Project name is required";
   return validateProjectName(path.basename(path.resolve(projectPath)));
 }
 

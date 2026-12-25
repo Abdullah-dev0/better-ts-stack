@@ -47,6 +47,19 @@ async function assertPlanMatchesBuild(config, target) {
 async function assertBuilderMatches(cases) {
   const { require: requireTs } = require("tsx/cjs/api");
   const stack = requireTs("../apps/web/lib/stack.ts", __filename);
+  const { parseCliArgs } = require("../apps/cli/dist/args");
+  for (const name of ["add", "upgrade", "my-app"]) {
+    const command = stack.buildArgs(stack.DEFAULT_CHOICES, name);
+    const args = parseCliArgs(command.join(" ").split(" ").slice(1));
+    assert.equal(path.basename(args.projectPath), name);
+  }
+  for (const name of ["con", "prn", "aux", "nul", "com1", "lpt9"]) {
+    assert.equal(stack.isValidProjectName(name), false);
+    assert.equal(
+      stack.fromSearchParams({ name }).projectName,
+      stack.PROJECT_NAME,
+    );
+  }
   assert.equal(stack.countMatrixCases(), cases.length, "builder case count");
   for (const { name, target, config } of cases) {
     const choices = {
@@ -325,6 +338,13 @@ async function checkCliDefaults(root) {
   );
   assert.equal(bad.status, 1);
   assert.match(bad.stdout + bad.stderr, /Add --monorepo/);
+  const emptyPath = spawnSync(
+    process.execPath,
+    [cli, "", "--yes", "--dry-run"],
+    { cwd: dir, encoding: "utf8" },
+  );
+  assert.equal(emptyPath.status, 1);
+  assert.match(emptyPath.stderr, /Project name is required/);
 }
 // Monorepo layouts. Auth in the api runs without a database (Better Auth's
 // memory store), so check-monorepo.cjs can sign up without PostgreSQL; the

@@ -138,7 +138,9 @@ export const auth = betterAuth({
       deliver({
         to: user.email,
         subject: "Reset your password",
-        text: `Open this link to choose a new password:\n${url}\n\nOr send this token to POST /api/auth/reset-password: ${token}`,
+        text: new URL(url).searchParams.get("callbackURL")
+          ? `Open this link to choose a new password:\n${url}`
+          : `Send this token and newPassword to POST /api/auth/reset-password: ${token}`,
       });
       return Promise.resolve();
     },

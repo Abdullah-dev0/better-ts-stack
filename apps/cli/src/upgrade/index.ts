@@ -24,7 +24,6 @@ import {
   showFixes,
   showNextSteps,
   success,
-  warn,
 } from "../ui";
 import { compareVersions, makeBaseline } from "./baseline";
 import { findFixes, runFixes } from "./fixes";
@@ -48,7 +47,10 @@ function checkGitTree(dir: string): void {
       "UPGRADE_ERROR"
     );
   }
-  const status = git(dir, ["status", "--porcelain"]);
+  const status = git(dir, ["status", "--porcelain", "--untracked-files=normal"]);
+  if (status.status !== 0) {
+    throw buildError(status.stderr, "UPGRADE_ERROR", "git status failed");
+  }
   if (status.stdout.trim() !== "") {
     throw buildError(
       "The project has uncommitted changes. Commit or stash them first, so the upgrade's changes are the only ones (--dry-run works anyway)",
@@ -222,17 +224,23 @@ export async function runUpgrade(
     (args.installDeps ?? shouldVerify) && installDependencies(pm, project.dir);
 
   if (args.useBranch) {
-    git(project.dir, ["add", "-A"]);
+    const staged = git(project.dir, ["add", "-A", "--", "."]);
+    if (staged.status !== 0) {
+      throw buildError(staged.stderr, "UPGRADE_ERROR", "git add failed");
+    }
     const commit = git(project.dir, [
       "commit",
       "-m",
       `chore: upgrade better-ts-stack ${from} to ${to}`,
     ]);
-    if (commit.status === 0) {
-      success(`Committed on the branch ${branch}`);
-    } else {
-      warn(`Could not commit: ${commit.stderr.trim() || commit.stdout.trim()}`);
+    if (commit.status !== 0) {
+      throw buildError(
+        commit.stderr.trim() || commit.stdout.trim(),
+        "UPGRADE_ERROR",
+        `git commit failed. The upgrade is staged on ${branch}`
+      );
     }
+    success(`Committed on the branch ${branch}`);
   }
 
   const back = !args.useBranch
@@ -250,7 +258,7 @@ export async function runUpgrade(
 
   if (guideFile) {
     steps.push(
-      `Ask your coding agent: finish the better-ts-stack upgrade (it follows ${guideFile}), or resolve the conflict markers in ${plan.conflicted.join(", ")} yourself`
+      `Ask your coding agent: finish the better-ts-stack upgrade (it follows ${guideFile}), or follow ${guideFile} yourself`
     );
   }
   if (!depsInstalled) steps.push(`${pm} install`);

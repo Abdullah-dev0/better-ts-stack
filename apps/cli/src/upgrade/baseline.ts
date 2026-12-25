@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { CLI_VERSION_PATTERN } from "../add/project";
 import { buildError, StackChoices } from "../types";
+import { validateProjectName } from "../validators";
 
 // -1, 0, or 1 as version a is lower than, equal to, or higher than b
 export function compareVersions(a: string, b: string): number {
@@ -76,7 +77,7 @@ export function recordToFlags(
 // The project name as a folder name the old CLI accepts
 function folderName(projectName: string): string {
   const name = projectName.split("/").pop() ?? "";
-  return /^[a-z0-9][a-z0-9._-]*$/i.test(name) ? name : "app";
+  return validateProjectName(name) ? "app" : name;
 }
 
 // What npx runs: the release from npm, or, for tests, the packed release that
@@ -125,7 +126,9 @@ export async function makeBaseline(
       "UPGRADE_ERROR"
     );
   }
-  const name = folderName(projectName);
+  // Keep the old stack separate from "after" and avoid CLI subcommands
+  // when the project is named "add" or "upgrade".
+  const name = `before/${folderName(projectName)}`;
   const args = [
     "--yes",
     ...(await packageArgs(cliVersion)),

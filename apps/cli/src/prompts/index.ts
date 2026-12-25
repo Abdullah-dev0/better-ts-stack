@@ -31,9 +31,7 @@ export async function collectProjectPath(
     text({
       message: "Project name",
       placeholder: "my-awesome-project",
-      // An empty path would resolve to the current directory and pass
-      validate: (value) =>
-        value ? validateProjectPath(value) : "Project name is required",
+      validate: validateProjectPath,
     })
   );
 }

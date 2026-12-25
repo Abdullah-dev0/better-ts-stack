@@ -147,11 +147,18 @@ function mergeFile(
       ],
       { encoding: "utf-8" }
     );
-    if (result.status === null || result.status < 0 || result.error) {
+    // git caps the conflict count at 127. Errors such as a binary file
+    // can return 255 with empty stdout, which must never replace user edits.
+    if (
+      result.status === null ||
+      result.status < 0 ||
+      result.status > 127 ||
+      result.error
+    ) {
       throw buildError(
         result.error ?? result.stderr,
         "GIT_ERROR",
-        "git merge-file failed. Is git installed?"
+        "git merge-file failed"
       );
     }
     return { content: result.stdout, conflicts: result.status };
@@ -239,8 +246,8 @@ function filePatch(
     : `${header}${body}`;
 }
 
-const PATCH_HEADER = `# Changes that better-ts-stack add made for files you edited. Review them,
-# then run: git apply ${PATCH_FILE}
+const patchHeader = (file: string) => `# Changes that better-ts-stack add made for files you edited. Review them,
+# then run: git apply ${file}
 # A hunk that does not apply is left in a .rej file with --reject. Delete this
 # file afterwards.
 
@@ -364,7 +371,13 @@ export async function planChanges(
     const user = await readText(target);
 
     const movedFrom = movedEdits.get(file);
-    if (movedFrom !== undefined && user === undefined) {
+    if (movedFrom !== undefined) {
+      if (user !== undefined) {
+        throw buildError(
+          `Cannot move your edits from ${movedFrom} to ${file} because it already exists. Rename ${file} and run upgrade again.`,
+          "UPGRADE_ERROR"
+        );
+      }
       const merged = mergeFile(
         (await readText(path.join(projectDir, movedFrom))) ?? "",
         (await readText(path.join(beforeDir, movedFrom))) ?? "",
@@ -496,7 +509,10 @@ export async function planChanges(
 
   if (patches.length > 0) {
     plan.patchFile = await chooseFreeName(projectDir, PATCH_FILE);
-    plan.writes.set(plan.patchFile, PATCH_HEADER + patches.join(""));
+    plan.writes.set(
+      plan.patchFile,
+      patchHeader(plan.patchFile) + patches.join("")
+    );
   }
   return plan;
 }

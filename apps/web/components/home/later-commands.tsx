@@ -40,6 +40,7 @@ export function LaterCommands() {
             </p>
             <CommandLine
               args={entry.args}
+              analytics={{ source: "commands", command: entry.title }}
               className="mt-auto @max-2xs:flex-col"
               isWrapped
             />

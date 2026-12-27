@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 
-import { CopyButton } from "./copy-button";
+import { type CommandCopy, CopyButton } from "./copy-button";
 import { usePackageManager } from "./package-manager";
 
 // Colors a command like a shell would: the package plain, flags amber, and
@@ -46,19 +46,21 @@ export function HighlightedArgs({ args }: { args: string }) {
 // args is everything after the runner, such as "better-ts-stack@latest add"
 export function CommandLine({
   args,
+  analytics,
   copyId,
   size = "sm",
   isWrapped = false,
   className,
 }: {
   args: string;
+  analytics: Omit<CommandCopy, "packageManager">;
   copyId?: string;
   size?: "sm" | "lg";
   // Long commands wrap onto more lines instead of scrolling sideways
   isWrapped?: boolean;
   className?: string;
 }) {
-  const { runner } = usePackageManager();
+  const { runner, packageManager } = usePackageManager();
   const command = `${runner} ${args}`;
 
   return (
@@ -85,7 +87,11 @@ export function CommandLine({
         <span className="text-muted-foreground">{runner}</span>
         <HighlightedArgs args={args} />
       </code>
-      <CopyButton id={copyId} text={command} />
+      <CopyButton
+        id={copyId}
+        text={command}
+        analytics={{ ...analytics, packageManager }}
+      />
     </div>
   );
 }

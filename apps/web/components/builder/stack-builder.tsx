@@ -35,8 +35,9 @@ import {
   siVercel,
 } from "simple-icons";
 
-import { CopyButton } from "@/components/home/copy-button";
+import { type CommandCopy, CopyButton } from "@/components/home/copy-button";
 import { isTyping } from "@/components/home/package-manager";
+import { analytics } from "@/lib/analytics";
 import {
   AI_OPTIONS,
   API_OPTIONS,
@@ -285,11 +286,16 @@ export function StackBuilder({
   const projectName = isNameValid ? nameInput : PROJECT_NAME;
   const command = buildCommand(choices, projectName);
   const commandText = command.join(" ");
+  const copyAnalytics: CommandCopy = {
+    source: "builder",
+    command: "create",
+    ...choices,
+  };
   const files = listProjectFiles(choices);
   const tree = buildTree(files);
   const usedSources = new Set(files.map((file) => file.source));
 
-  const apply = (next: StackChoices) => {
+  const apply = (next: StackChoices, action: string, preset?: string) => {
     const normalized = normalizeChoices(next);
     const before = listTreePaths(files);
     setAddedPaths(
@@ -301,9 +307,14 @@ export function StackBuilder({
     );
     setChoices(normalized);
     writeUrl(normalized, projectName);
+    analytics?.capture("builder_change", {
+      action,
+      ...normalized,
+      preset,
+    });
   };
   const update = (patch: Partial<StackChoices>) =>
-    apply({ ...choices, ...patch });
+    apply({ ...choices, ...patch }, Object.keys(patch)[0]);
   // A monorepo's framework is its web app, so a backend framework becomes the
   // api and Next.js the web app
   const pickMonorepo = (apiFramework: StackChoices["apiFramework"]) =>
@@ -324,6 +335,7 @@ export function StackBuilder({
     setNameInput(PROJECT_NAME);
     setAddedPaths(new Set());
     window.history.replaceState(null, "", window.location.pathname);
+    analytics?.capture("builder_reset");
   };
 
   const copyLink = async () => {
@@ -332,6 +344,7 @@ export function StackBuilder({
       await navigator.clipboard.writeText(url);
       setIsLinkCopied(true);
       setTimeout(() => setIsLinkCopied(false), 2000);
+      analytics?.capture("builder_share", { ...choices });
     } catch {
       // Clipboard access can be blocked; the address bar has the same link
     }
@@ -390,14 +403,19 @@ export function StackBuilder({
   if (!canUseRateLimit(choices))
     disabledReasons["rate-limit"] = "Requires Express or NestJS";
 
+  const switchView = (next: typeof view) => {
+    if (next === "files" && view !== next) analytics?.capture("builder_files");
+    setView(next);
+  };
+
   // The keys the status line lists: c copies, f flips the view, r rolls
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (isTyping(event.target)) return;
     if (event.key === "c") document.getElementById(COPY_ID)?.click();
     else if (event.key === "f")
-      setView((current) => (current === "files" ? "configure" : "files"));
-    else if (event.key === "r") apply(randomChoices());
+      switchView(view === "files" ? "configure" : "files");
+    else if (event.key === "r") apply(randomChoices(), "random");
     else return;
     event.preventDefault();
   });
@@ -470,7 +488,11 @@ export function StackBuilder({
                 <span className={cn("text-muted-foreground", LABEL_CLASS)}>
                   cli command
                 </span>
-                <CopyButton id={COPY_ID} text={commandText} />
+                <CopyButton
+                  id={COPY_ID}
+                  text={commandText}
+                  analytics={copyAnalytics}
+                />
               </div>
               <p className="border-border bg-card border px-3 py-2.5 text-xs leading-5.5 wrap-break-word">
                 <span className="text-tui-lime mr-2 select-none" aria-hidden>
@@ -542,10 +564,14 @@ export function StackBuilder({
                       title={preset.description}
                       aria-pressed={isActive}
                       onClick={() =>
-                        apply({
-                          ...preset.choices,
-                          packageManager: choices.packageManager,
-                        })
+                        apply(
+                          {
+                            ...preset.choices,
+                            packageManager: choices.packageManager,
+                          },
+                          "preset",
+                          preset.id
+                        )
                       }
                       className={cn(
                         "truncate border px-2 py-1.5 text-left text-xs transition-colors",
@@ -569,7 +595,7 @@ export function StackBuilder({
               <div className="grid grid-cols-3 gap-1.5">
                 <ActionButton
                   icon={Shuffle}
-                  onClick={() => apply(randomChoices())}
+                  onClick={() => apply(randomChoices(), "random")}
                 >
                   random
                 </ActionButton>
@@ -604,7 +630,7 @@ export function StackBuilder({
                     id={`tab-${tab}`}
                     aria-selected={view === tab}
                     aria-controls="builder-panel"
-                    onClick={() => setView(tab)}
+                    onClick={() => switchView(tab)}
                     className={cn(
                       "tracking-[0.14em] uppercase transition-colors",
                       FOCUS_CLASS,
@@ -918,6 +944,7 @@ export function StackBuilder({
         </code>
         <CopyButton
           text={commandText}
+          analytics={copyAnalytics}
           className="border-tui-amber text-tui-amber hover:bg-tui-amber/10 hover:text-tui-amber"
         />
       </div>

@@ -17,6 +17,7 @@ export function Footer() {
           </p>
           <CommandLine
             args="better-ts-stack@latest"
+            analytics={{ source: "footer", command: "create" }}
             size="lg"
             className="max-w-md"
           />

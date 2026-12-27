@@ -4,14 +4,25 @@ import { useState } from "react";
 
 import { Check, Copy } from "lucide-react";
 
+import { analytics } from "@/lib/analytics";
+import type { PackageManager } from "@/lib/stack";
 import { cn } from "@/lib/utils";
+
+export type CommandCopy = {
+  source: "hero" | "commands" | "recipe" | "builder" | "footer";
+  command: "create" | "doctor" | "add" | "upgrade";
+  packageManager: PackageManager;
+  preset?: string;
+};
 
 export function CopyButton({
   text,
+  analytics: copyData,
   id,
   className,
 }: {
   text: string;
+  analytics: CommandCopy;
   id?: string;
   className?: string;
 }) {
@@ -22,6 +33,7 @@ export function CopyButton({
       await navigator.clipboard.writeText(text);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
+      analytics?.capture("command_copy", copyData);
     } catch {
       // Clipboard access can be blocked; the command stays selectable
     }

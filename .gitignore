@@ -29,6 +29,7 @@ next-env.d.ts
 .env.local
 .env.*.local
 .env*
+!apps/web/.env.example
 
 # IDE
 .vscode/

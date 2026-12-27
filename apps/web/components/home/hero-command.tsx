@@ -62,7 +62,11 @@ export function HeroCommand({ className }: { className?: string }) {
           })}
         </fieldset>
         <div className="ml-auto flex items-center px-2">
-          <CopyButton id={HERO_COPY_ID} text={command} />
+          <CopyButton
+            id={HERO_COPY_ID}
+            text={command}
+            analytics={{ source: "hero", command: "create", packageManager }}
+          />
         </div>
       </div>
       <code className="block [scrollbar-width:none] overflow-x-auto px-5 py-5 text-sm whitespace-nowrap sm:text-base">

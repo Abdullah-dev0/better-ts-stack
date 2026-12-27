@@ -78,6 +78,11 @@ export function Recipes() {
               </ul>
               <CommandLine
                 args={buildArgs(preset.choices).join(" ")}
+                analytics={{
+                  source: "recipe",
+                  command: "create",
+                  preset: preset.id,
+                }}
                 isWrapped
                 className="mt-auto"
               />

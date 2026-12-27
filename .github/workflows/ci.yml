@@ -44,6 +44,8 @@ jobs:
       - run: npm run lint
       - run: npm run type:check
       - run: npm run build
+      - run: node scripts/test-doctor.cjs
+      - run: node scripts/test-doctor-live.cjs
 
   templates:
     name: Templates (${{ matrix.framework }}, ${{ matrix.os }})

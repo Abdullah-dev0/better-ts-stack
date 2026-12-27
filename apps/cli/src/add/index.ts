@@ -20,9 +20,7 @@ import {
   AddModule,
   addModuleOptions,
   buildError,
-  getApplicationType,
   ProjectConfig,
-  StackChoices,
 } from "../types";
 import {
   info,
@@ -34,7 +32,7 @@ import {
 } from "../ui";
 import { compareVersions } from "../upgrade/baseline";
 import { applyAddRequest } from "./choices";
-import { AddPlan, applyAdd, planAdd } from "./planner";
+import { AddPlan, applyAdd, planAdd, toConfig } from "./planner";
 import { readProject } from "./project";
 
 export { applyAddRequest } from "./choices";
@@ -43,14 +41,6 @@ export { readProject } from "./project";
 
 // Variables whose value the CLI generates, so there is nothing to fill in
 const FILLED_IN_KEYS = ["BETTER_AUTH_SECRET"];
-
-function toConfig(choices: StackChoices, projectName: string): ProjectConfig {
-  return {
-    projectName,
-    applicationType: getApplicationType(choices.framework),
-    ...choices,
-  };
-}
 
 // What to do after the files are written
 function generateAddNextSteps(
@@ -187,13 +177,13 @@ export async function runAdd(
   }
 
   // A module the project already has its own of goes next to it
-  const isInteractive = !isNonInteractive && process.stdin.isTTY;
+  const isInteractive = !isNonInteractive && Boolean(process.stdin.isTTY);
   for (const module of added) {
     const found = project.scan.existing[module];
     if (!found) continue;
     const label = addModuleOptions.find((o) => o.value === module)?.label;
     warn(
-      `The project already has ${label}: ${found.join(", ")}. Ours goes next to it, so you may end up with two; remove yours when ours works`
+      `The project already has ${label}: ${found.join(", ")}. Review the file changes below for conflicts`
     );
     if (isInteractive && !isDryRun && !(await confirmNextToExisting())) {
       info("Nothing was changed.");
@@ -214,7 +204,7 @@ export async function runAdd(
       layout: project.isOurs ? undefined : project.layout,
     }
   );
-  showAddPlan(plan);
+  showAddPlan(plan, isInteractive);
 
   if (isDryRun) {
     info("Dry run: no files were written.");
@@ -226,14 +216,8 @@ export async function runAdd(
     return;
   }
 
-  // --yes replaces every file that is there; without a terminal and without
-  // --yes nobody said so, and they are kept
   const asked = plan.asks.map((ask) => ask.file);
-  const replace = isInteractive
-    ? await askReplace(asked)
-    : isNonInteractive
-      ? asked
-      : [];
+  const replace = isInteractive ? await askReplace(asked) : [];
 
   const installDeps =
     plan.hasNewDependencies &&

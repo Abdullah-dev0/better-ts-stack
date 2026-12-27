@@ -39,6 +39,7 @@ const PACKAGE_MANAGERS: PackageManager[] = packageManagerOptions.map(
 );
 
 export const HELP_TEXT = `Usage: better-ts-stack [project-path] [options]
+       better-ts-stack doctor [options]            (see doctor --help)
        better-ts-stack add [module...] [options]   (see add --help)
        better-ts-stack upgrade [options]           (see upgrade --help)
 
@@ -82,7 +83,7 @@ export const ADD_HELP_TEXT = `Usage: better-ts-stack add [module...] [options]
 
 Adds modules to an Express, NestJS, Next.js, or TanStack Start project. It
 creates the new files and adds the new dependencies, scripts, and .env keys.
-A file that is already there is replaced only when you say so (--yes: yes).
+--yes keeps files with conflicting names. Use --overwrite to replace them.
 
 In a project made with better-ts-stack (betterTsStack in package.json), files
 you have not changed are updated, and changes to files you edited go to
@@ -159,7 +160,28 @@ export interface AddArgs {
   installDeps?: boolean;
 }
 
+export const DOCTOR_HELP_TEXT = `Usage: better-ts-stack doctor [options]
+
+Check an Express, NestJS, Next.js, or TanStack Start project without changing
+files. Checks dependencies, environment variables, database connectivity,
+pending PostgreSQL migrations and Docker health. Connects to configured
+databases, including remote hosts. Run only in projects you trust.
+Generated projects also get template and upgrade checks.
+
+  --cwd <path>   Project folder (default: the current directory)
+  --json         Print a machine-readable report
+  -h, --help     Show help
+
+Exit code 1 means a check failed or the project could not be read.
+`;
+
+export interface DoctorArgs {
+  cwd?: string;
+  json: boolean;
+}
+
 export interface CliArgs {
+  doctor?: DoctorArgs;
   // Set when the command is "add"
   add?: AddArgs;
   // Set when the command is "upgrade"
@@ -296,7 +318,31 @@ function parseUpgradeArgs(argv: string[]): CliArgs {
 }
 
 export function parseCliArgs(argv: string[]): CliArgs {
-  // A project named "add" or "upgrade" is created with: better-ts-stack ./add
+  // Prefix a project named after a command with ./ to create it.
+  if (argv[0] === "doctor") {
+    let parsed;
+    try {
+      parsed = parseArgs({
+        args: argv.slice(1),
+        options: {
+          cwd: { type: "string" },
+          json: { type: "boolean" },
+          help: { type: "boolean", short: "h" },
+        },
+      });
+    } catch (error) {
+      throw buildError(error, "INVALID_ARGUMENT");
+    }
+    const { cwd, json, help } = parsed.values;
+    return {
+      doctor: { cwd, json: json ?? false },
+      choices: {},
+      yes: false,
+      dryRun: false,
+      help: help ?? false,
+      version: false,
+    };
+  }
   if (argv[0] === "add") return parseAddArgs(argv.slice(1));
   if (argv[0] === "upgrade") return parseUpgradeArgs(argv.slice(1));
 

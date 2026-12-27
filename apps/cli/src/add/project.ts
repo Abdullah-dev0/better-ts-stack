@@ -52,12 +52,15 @@ const stackRecordSchema = z.object({
 
 interface PackageJson {
   name?: string;
+  engines?: { node?: string };
   packageManager?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 }
 
-async function readPackageJson(dir: string): Promise<PackageJson | undefined> {
+export async function readPackageJson(
+  dir: string
+): Promise<PackageJson | undefined> {
   const file = path.join(dir, "package.json");
   if (!(await fs.pathExists(file))) return undefined;
   try {
@@ -170,7 +173,7 @@ async function detectStack(
           : undefined;
   if (!framework) {
     throw buildError(
-      `${dir} is not an Express, NestJS, Next.js, or TanStack Start project, which are the frameworks add works with. In a monorepo, pass the app's folder with --cwd`,
+      `${dir} is not an Express, NestJS, Next.js, or TanStack Start project. In a monorepo, pass the app's folder with --cwd`,
       "INVALID_PROJECT"
     );
   }

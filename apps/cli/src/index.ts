@@ -5,11 +5,13 @@ import { cwd } from "node:process";
 import { runAdd } from "./add";
 import {
   ADD_HELP_TEXT,
+  DOCTOR_HELP_TEXT,
   HELP_TEXT,
   parseCliArgs,
   UPGRADE_HELP_TEXT,
 } from "./args";
 import { build, planBuild } from "./builder";
+import { runDoctor } from "./doctor";
 import {
   collectProjectPath,
   collectStackChoices,
@@ -39,6 +41,12 @@ import { validateDirectoryEmpty } from "./validators";
 // Main entry point for the CLI tool
 async function main(): Promise<void> {
   const args = parseCliArgs(process.argv.slice(2));
+
+  if (args.doctor) {
+    if (args.help) console.log(DOCTOR_HELP_TEXT);
+    else await runDoctor(args.doctor);
+    return;
+  }
 
   if (args.help) {
     console.log(

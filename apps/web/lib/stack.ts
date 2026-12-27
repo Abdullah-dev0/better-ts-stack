@@ -236,10 +236,9 @@ export function buildArgs(
   projectName: string = PROJECT_NAME
 ): string[] {
   // A bare subcommand would run against the current project.
-  const projectPath =
-    projectName === "add" || projectName === "upgrade"
-      ? `./${projectName}`
-      : projectName;
+  const projectPath = ["add", "doctor", "upgrade"].includes(projectName)
+    ? `./${projectName}`
+    : projectName;
   const parts = [
     `better-ts-stack ${projectPath}`,
     `--framework ${choices.framework}`,

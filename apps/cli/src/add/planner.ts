@@ -463,16 +463,15 @@ export async function planChanges(
       continue;
     }
 
-    // A new file whose name was already taken
-    if (before === undefined) {
-      plan.asks.push({ file, content: afterRaw });
+    if (options.overwrite && (!isUpgrade || before !== undefined)) {
+      plan.writes.set(file, afterRaw);
+      plan.replaced.push(file);
       continue;
     }
 
-    // Edited by the user
-    if (options.overwrite) {
-      plan.writes.set(file, afterRaw);
-      plan.replaced.push(file);
+    // A new file whose name was already taken
+    if (before === undefined) {
+      plan.asks.push({ file, content: afterRaw });
       continue;
     }
     if (isUpgrade) {
@@ -518,7 +517,6 @@ export async function planChanges(
 }
 
 // Writes the planned files, and the asked ones the user chose to replace
-// (all of them unless told otherwise, as with --yes)
 export async function applyAdd(
   projectDir: string,
   plan: AddPlan,

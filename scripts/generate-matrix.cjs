@@ -48,7 +48,7 @@ async function assertBuilderMatches(cases) {
   const { require: requireTs } = require("tsx/cjs/api");
   const stack = requireTs("../apps/web/lib/stack.ts", __filename);
   const { parseCliArgs } = require("../apps/cli/dist/args");
-  for (const name of ["add", "upgrade", "my-app"]) {
+  for (const name of ["add", "doctor", "upgrade", "my-app"]) {
     const command = stack.buildArgs(stack.DEFAULT_CHOICES, name);
     const args = parseCliArgs(command.join(" ").split(" ").slice(1));
     assert.equal(path.basename(args.projectPath), name);

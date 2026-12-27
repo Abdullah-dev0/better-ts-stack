@@ -3,6 +3,25 @@ title: Upgrade notes
 description: What changed in each release and what to do when upgrading
 ---
 
+## 2.7.0
+
+Run `npx better-ts-stack@latest doctor` in a trusted project to diagnose setup problems. You can use it without upgrading your app.
+
+### New
+
+- [`doctor`](/docs/usage#checking-a-project) supports Express, NestJS, Next.js and TanStack Start, including apps created with other tools. It checks dependencies, environment settings, local ports, PostgreSQL and MongoDB connections, pending Prisma and Drizzle migrations on PostgreSQL, and Docker Compose health.
+- Generated projects also get checks for missing template files when the CLI versions match, available template upgrades and monorepo configuration.
+- Use `doctor --cwd apps/web --json` for a machine-readable report. Failed checks return exit code 1. Warnings alone return 0. The command connects to configured databases, including remote hosts, without applying migrations.
+
+### Fixed
+
+- `add --yes` now keeps existing files when a new module would reuse their names. Previously it could silently replace a file such as a custom Dockerfile. Review automation that relied on this behavior. Use `--overwrite` only if you also intend to replace edited files.
+- The stack builder uses `./doctor` for a project named `doctor`. Use the same path on the command line.
+
+### Changed in generated projects
+
+- Updated `ai`, `@ai-sdk/react`, `@hookform/resolvers` and `@tanstack/react-query` within their current major versions.
+
 ## 2.6.4
 
 This patch fixes password reset emails in Express and NestJS and protects local edits during upgrades.

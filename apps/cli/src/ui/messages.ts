@@ -3,6 +3,7 @@ import path from "node:path";
 import { cwd } from "node:process";
 
 import type { AddPlan } from "../add/planner";
+import type { Check } from "../doctor";
 import { BuildPlan, DEFAULT_PORT, ProjectConfig } from "../types";
 import { amber, bold, dim, lavender, lime, pink, red } from "./theme";
 
@@ -92,6 +93,29 @@ export function showSummary(config: ProjectConfig, targetDir: string) {
   write();
 }
 
+export function showDoctorReport(
+  projectName: string,
+  isOurs: boolean,
+  stack: string,
+  checks: Check[]
+) {
+  const source = isOurs ? "Better TS Stack" : "Existing project";
+  write(`  ${amber(bold(projectName))} ${dim(`· ${source}`)}`);
+  write(`  ${pink("Stack")}  ${stack}`);
+  write();
+
+  const print = { pass: success, warn, fail: error };
+  const counts = { pass: 0, warn: 0, fail: 0 };
+  for (const { status, message } of checks) {
+    print[status](message);
+    counts[status]++;
+  }
+
+  const warnings = counts.warn === 1 ? "1 warning" : `${counts.warn} warnings`;
+  write();
+  write(`  ${bold(`${counts.pass} passed · ${warnings} · ${counts.fail} failed`)}`);
+}
+
 // Prints a titled list, or nothing when the list is empty
 function showSection(title: string, lines: string[]) {
   if (lines.length === 0) return;
@@ -124,7 +148,7 @@ export function showPlan(plan: BuildPlan) {
 }
 
 // Shows how the add command changes the project's files
-export function showAddPlan(plan: AddPlan) {
+export function showAddPlan(plan: AddPlan, askBeforeReplacing = true) {
   showSection("Create", plan.created.map(lime));
   showSection("Update (unchanged by you)", plan.updated);
   showSection(
@@ -144,7 +168,9 @@ export function showAddPlan(plan: AddPlan) {
     plan.guided.map(amber)
   );
   showSection(
-    "Already there: asks before replacing",
+    askBeforeReplacing
+      ? "Already there: asks before replacing"
+      : "Already there: keeping your files",
     plan.asks.map((ask) => amber(ask.file))
   );
   showSection("Merged with your edits", plan.mergedEdits.map(lime));

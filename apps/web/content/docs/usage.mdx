@@ -85,6 +85,24 @@ No files are written, nothing is installed, and no repository is initialized.
 
 Without an interactive terminal (in CI or when input is piped) the CLI cannot ask questions. Pass `--yes`, or give every option as a flag. Otherwise it stops with an error and a non-zero exit code.
 
+## Checking a project
+
+```bash
+npx better-ts-stack doctor
+npx better-ts-stack doctor --cwd apps/web --json
+```
+
+Run `doctor` in an Express, NestJS, Next.js or TanStack Start app. In a generated monorepo, either app leads back to the root and all packages are checked. In other workspaces, point `--cwd` at the app.
+
+- Checks Node against `engines.node`, installed dependencies against `package.json`, and conflicting lockfiles.
+- Reads local environment settings and reports missing keys by name. Keys from an external project's `.env.example` are advisory because some may be optional.
+- Checks the local app port and connects to the configured database, including remote URLs. PostgreSQL runs `SELECT 1` using `DATABASE_URL`. MongoDB sends a ping using `MONGODB_URI` or a MongoDB `DATABASE_URL`. Run this on projects you trust.
+- Compares PostgreSQL migration history with Prisma's `prisma/migrations` or Drizzle's journal in `migrations` or `drizzle`. In generated monorepos the files live under `packages/db`. Custom migration folders or history tables are unsupported. Pending migrations are warnings. No migration is applied.
+- When Docker files are present, checks the Docker daemon and Compose services. Stopped or missing services produce warnings. An unhealthy container, a failed exit or a failed database connection makes the check fail.
+- Uses the recorded stack to check generated projects for required settings and available upgrades relative to the running CLI. When versions match, it also lists missing template files.
+
+The command leaves files unchanged. Warnings alone exit with code 0. Failed checks or an unreadable project exit with code 1. Use `--json` for a machine-readable report. To create a project named `doctor`, use `better-ts-stack ./doctor`.
+
 ## Adding modules later
 
 `better-ts-stack add` adds modules to a project you already generated: `database`, `auth`, `ai`, `payments`, `docker`, `rate-limit`, `ci`, `agents`, and `vscode`. It reads the `betterTsStack` record in `package.json` (in a monorepo, from the root or any app folder), so it uses the same templates and rules as a new project. Projects from 2.2.0 to 2.5.x keep it in `better-ts-stack.json`, which `add` moves into `package.json`.
@@ -103,7 +121,7 @@ It never overwrites your work:
 - Files you have not changed since they were generated are updated.
 - `package.json` and `.env` files only get the missing dependencies, scripts, and keys. Values you set stay.
 - Changes to files you edited go to `better-ts-stack-add.patch`. Review it, run `git apply better-ts-stack-add.patch`, then delete it.
-- A new file whose name is already taken is asked about: replace it with ours, or keep yours. `--yes` replaces it.
+- If a new file would replace one of yours, the CLI asks first. `--yes` keeps yours. `--overwrite` replaces it and other edited files.
 
 Leave out the modules to pick them from a list. `--ai`, `--payments`, and `--database` choose the SDK, the provider, and the database library, and add the module on their own. `--install` installs the new dependencies; with `--yes` they are installed when `node_modules` exists. `--dry-run` lists the changes without writing anything.
 

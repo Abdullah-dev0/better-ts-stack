@@ -45,7 +45,13 @@ const PACKAGES: Partial<Record<AddModule, string[]>> = {
 
 // Files that do the module's job
 const FILES: Partial<Record<AddModule, string[]>> = {
-  docker: ["Dockerfile", "docker-compose.yml", "compose.yml", "compose.yaml"],
+  docker: [
+    "Dockerfile",
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+  ],
   agents: ["AGENTS.md", "CLAUDE.md"],
   vscode: [".vscode/settings.json"],
 };

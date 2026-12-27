@@ -6,6 +6,17 @@ description: Common issues and solutions
 import { Callout } from "fumadocs-ui/components/callout";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
+## Check a project with doctor
+
+In a project you trust, run `npx better-ts-stack@latest doctor`. It reads your local settings and connects to the configured database, including remote hosts. It leaves project files and database records unchanged.
+
+- **Missing dependencies** — Run your package manager's install command from the workspace root.
+- **Connection failed** — Check that the database is running and that your app uses the right credentials and host. When running the CLI outside Docker, use the published host port.
+- **Pending migrations** — Review the listed migrations before applying them with your project's migration command. Run `doctor` again to check the result.
+- **Unhealthy Compose service** — Run `docker compose logs <service>` for the service named in the report.
+
+See [Checking a project](/docs/usage#checking-a-project) for supported databases, migration folders, JSON output and exit codes.
+
 ## Installation issues
 
 ### "Command not found" after global install

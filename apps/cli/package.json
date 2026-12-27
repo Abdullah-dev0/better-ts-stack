@@ -1,6 +1,6 @@
 {
   "name": "better-ts-stack",
-  "version": "2.6.4",
+  "version": "2.7.0",
   "description": "A CLI that scaffolds Express, NestJS, Next.js, and TanStack Start projects with a database, authentication, and Docker already set up.",
   "keywords": [
     "cli",
@@ -53,6 +53,9 @@
     "diff": "^9.0.0",
     "fs-extra": "^11.4.0",
     "handlebars": "^4.7.10",
+    "mongodb": "^7.10.1",
+    "pg": "^8.23.1",
+    "semver": "^7.8.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -60,6 +63,8 @@
     "@better-ts-stack/prettier-config": "*",
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^24.13.3",
+    "@types/pg": "^8.23.1",
+    "@types/semver": "^7.8.0",
     "eslint": "^10.10.0",
     "prettier": "^3.9.6",
     "ts-morph": "^28.0.0",

@@ -24,6 +24,7 @@ export interface NavLink {
 export const NAV_LINKS = [
   { href: "/docs", label: "Docs", isSection: false },
   { href: "/builder", label: "Builder", isSection: false },
+  { href: "/#commands", label: "Existing apps", isSection: true },
   { href: "/#recipes", label: "Recipes", isSection: true },
   { href: "/#modules", label: "Modules", isSection: true },
   { href: "/docs/upgrade-notes", label: "Changelog", isSection: false },
@@ -36,8 +37,7 @@ export const INIT_PANE = {
   // The second line is drawn in the accent color
   headline: ["TypeScript projects,", "ready to run."],
   description:
-    "One command scaffolds an Express, NestJS, Next.js, or TanStack Start project with the database, authentication, and Docker already wired up. Strict types, nothing to delete.",
-  hint: "Run it with no flags and it asks for each option.",
+    "Create an Express, NestJS, Next.js or TanStack Start app with auth, a database and Docker. You can also diagnose setup problems and add features to an app you already have.",
 } as const;
 
 // "better-ts-stack" in the figlet Big font, as the CLI prints it on terminals
@@ -219,17 +219,27 @@ export const MODULE_ENTRIES: ModuleEntry[] = [
 // ============================================================================
 export const LATER_COMMANDS = [
   {
-    title: "add a module later",
+    title: "doctor",
+    hint: "find setup problems in an existing app",
     description:
-      "Puts auth, AI chat, payments, Docker, and more into a project you already have.",
+      "Check dependencies, environment settings, database connections, pending migrations and Docker health. Run in a trusted app, as it connects to configured databases.",
+    args: "better-ts-stack@latest doctor",
+    href: "/docs/usage#checking-a-project",
+  },
+  {
+    title: "add",
+    hint: "add auth, payments or Docker to your app",
+    description:
+      "Choose modules like Better Auth, AI chat or Stripe. In apps built with other tools, you get a guide for connecting the new files to your code.",
     args: "better-ts-stack@latest add",
     href: "/docs/usage#adding-modules-later",
   },
   {
-    title: "upgrade an older project",
+    title: "upgrade",
+    hint: "update a project created with Better TS Stack",
     description:
-      "Merges the current templates into your project and keeps your edits.",
-    args: "better-ts-stack@latest upgrade",
+      "Preview template changes for a Better TS Stack project. Remove --dry-run to merge updates with your edits on a new Git branch.",
+    args: "better-ts-stack@latest upgrade --dry-run",
     href: "/docs/usage#upgrading-a-project",
   },
 ] as const;

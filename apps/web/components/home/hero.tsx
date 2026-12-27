@@ -7,6 +7,7 @@ import { countMatrixCases } from "@/lib/stack";
 import { cn } from "@/lib/utils";
 
 import { HeroCommand } from "./hero-command";
+import { LaterCommands } from "./later-commands";
 import { ReleaseVersion, WeeklyDownloads } from "./live-stats";
 import { Pane } from "./pane";
 import { StackLogos } from "./stack-logos";
@@ -24,7 +25,7 @@ const HERO_MENU = [
   },
   ...LATER_COMMANDS.map((command) => ({
     label: command.title,
-    hint: command.description,
+    hint: command.hint,
     href: command.href,
   })),
 ];
@@ -97,7 +98,12 @@ export function Hero() {
             </p>
             <HeroCommand className="mt-10 w-full max-w-xl" />
             <p className="text-muted-foreground mt-4 text-xs">
-              {INIT_PANE.hint}
+              <Link
+                href="#commands"
+                className="text-tui-lavender focus-visible:ring-tui-amber underline-offset-4 hover:underline focus-visible:ring-1 focus-visible:outline-none"
+              >
+                See commands for existing apps -&gt;
+              </Link>
             </p>
           </div>
 
@@ -185,6 +191,8 @@ export function Hero() {
           </span>
         </p>
       </div>
+
+      <LaterCommands />
 
       <StackLogos className="mx-auto mt-16 text-center" />
 

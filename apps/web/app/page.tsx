@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { Footer } from "@/components/footer";
 import { Hero } from "@/components/home/hero";
-import { LaterCommands } from "@/components/home/later-commands";
 import { ModuleMatrix } from "@/components/home/module-matrix";
 import { PackageManagerProvider } from "@/components/home/package-manager";
 import { Pane } from "@/components/home/pane";
@@ -66,8 +65,7 @@ export default function Home() {
               </Link>
             }
           >
-            <LaterCommands />
-            <ul className="border-border mt-10 grid border-y md:grid-cols-3">
+            <ul className="border-border grid border-y md:grid-cols-3">
               {PRINCIPLES.map((principle, i) => (
                 <li
                   key={principle.title}

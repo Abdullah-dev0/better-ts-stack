@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = "better-ts-stack - Scaffold TypeScript projects";
+const title = "better-ts-stack - Create and maintain TypeScript apps";
 const description =
-  "A CLI that scaffolds Express, NestJS, Next.js, and TanStack Start projects with a database, authentication, and Docker already set up.";
+  "Create TypeScript apps, diagnose and extend existing Express, NestJS, Next.js and TanStack Start projects, and upgrade apps generated with Better TS Stack.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://better-ts-stack.abdullahtech.me"),
